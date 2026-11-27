@@ -13,3 +13,10 @@ export const PUBLISH_FN = 'clever-endpoint';
 
 // Cor padrão sugerida ao criar uma categoria nova (teal da marca).
 export const DEFAULT_CATEGORY_COLOR = '#057f7f';
+
+// Funil de leads e métricas (acesso só pela allowlist mt_painel_usuarios).
+export const LEADS_TABLE = 'mt_leads';
+export const EVENTOS_TABLE = 'mt_lead_eventos';
+export const INVEST_TABLE = 'mt_investimento';
+export const METRICAS_TABLE = 'mt_metricas';
+export const USUARIOS_TABLE = 'mt_painel_usuarios';

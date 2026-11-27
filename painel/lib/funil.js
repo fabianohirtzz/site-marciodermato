@@ -74,3 +74,31 @@ export function diasNaEtapa(lead, hoje = new Date()) {
   const desde = new Date(lead.atualizado_em).getTime();
   return Math.max(0, Math.floor((hoje.getTime() - desde) / 86400000));
 }
+
+/** Coluna do kanban onde o card aparece ("faltou" fica em Agendado, com selo). */
+export function colunaDe(lead) {
+  return lead.etapa === 'faltou' ? 'agendado' : lead.etapa;
+}
+
+const simples = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const FMT_MES = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' });
+
+/**
+ * Filtros do kanban. busca: nome (sem acento) ou dígitos do telefone;
+ * origem; mes 'YYYY-MM' do primeiro contato; parados: sem desfecho há mais de 30 dias.
+ */
+export function filtrarLeads(leads, { busca = '', origem = '', mes = '', parados = false, hoje = new Date() } = {}) {
+  const termo = simples(busca).trim();
+  const digitos = busca.replace(/\D/g, '');
+  return leads.filter((l) => {
+    if (termo) {
+      const porNome = simples(l.nome).includes(termo);
+      const porTel = digitos.length >= 4 && String(l.telefone ?? '').includes(digitos);
+      if (!porNome && !porTel) return false;
+    }
+    if (origem && l.origem !== origem) return false;
+    if (mes && FMT_MES.format(new Date(l.criado_em)).slice(0, 7) !== mes) return false;
+    if (parados && (['fechou', 'perdido'].includes(l.etapa) || diasNaEtapa(l, hoje) <= 30)) return false;
+    return true;
+  });
+}

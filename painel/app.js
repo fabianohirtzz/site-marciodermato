@@ -6,29 +6,40 @@ import { renderEditor } from './screens/editor.js';
 import { publishUiState, fetchSiteMeta, requestPublish } from './lib/publish.js';
 import { nextView } from './lib/auth-view.js';
 import { toast } from './lib/ui.js';
+import { papelDoUsuario, telaInicial } from './lib/acesso.js';
+import { renderFunil } from './screens/funil.js';
+import { renderRelatorio } from './screens/relatorio.js';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const loginRoot = document.getElementById('login-root');
 const appRoot = document.getElementById('app-root');
 
-function shell(innerTitle) {
+let papel = null;
+
+const NAV = [
+  { href: '#/funil', rotulo: 'Funil', rota: 'funil' },
+  { href: '#/relatorio', rotulo: 'Relatório', rota: 'relatorio' },
+  { href: '#/posts', rotulo: 'Posts', rota: 'posts' },
+];
+
+function shell(innerTitle, ativa = 'posts') {
   appRoot.innerHTML = `
     <div class="app">
       <aside class="sidebar">
-        <a class="sidebar__brand" href="#/posts">
+        <a class="sidebar__brand" href="#/funil">
           <img class="sidebar__mark" src="../logo/logo-header-colorido.png" alt="Dr. Márcio Teixeira" />
           <span class="sidebar__word">Painel</span>
         </a>
         <nav class="sidebar__nav">
-          <a class="navitem navitem--active" href="#/posts">Posts</a>
+          ${NAV.map((n) => `<a class="navitem${n.rota === ativa ? ' navitem--active' : ''}" href="${n.href}">${n.rotulo}</a>`).join('')}
         </nav>
         <button class="navitem navitem--foot" type="button" id="logout">Sair</button>
       </aside>
       <div class="main">
         <header class="topbar">
           <h1 class="topbar__title" id="page-title">${innerTitle}</h1>
-          <div class="topbar__actions">
+          <div class="topbar__actions"${ativa === 'posts' ? '' : ' hidden'}>
             <span class="publish__flag" id="publish-flag" hidden><span class="publish__dot"></span>Alterações não publicadas</span>
             <button class="btn btn--primary" id="publish-btn">Atualizar site</button>
           </div>
@@ -83,8 +94,18 @@ function pollPublish(startedAt) {
 }
 
 async function route() {
-  const hash = location.hash || '#/posts';
-  const work = shell('Posts');
+  const hash = location.hash || telaInicial(papel);
+  if (hash.startsWith('#/funil')) {
+    const work = shell('Funil de leads', 'funil');
+    await renderFunil(work, { supabase, papel });
+    return;
+  }
+  if (hash.startsWith('#/relatorio')) {
+    const work = shell('Relatório', 'relatorio');
+    await renderRelatorio(work, { supabase, papel });
+    return;
+  }
+  const work = shell('Posts', 'posts');
   const titleEl = appRoot.querySelector('#page-title');
   if (hash.startsWith('#/editor')) {
     const id = new URLSearchParams(hash.split('?')[1] || '').get('id');
@@ -111,11 +132,26 @@ function showLogin() {
   });
 }
 
-function showApp() {
+async function showApp() {
   view = 'app';
   loginRoot.hidden = true;
   appRoot.hidden = false;
+  papel = await papelDoUsuario(supabase);
+  if (telaInicial(papel) === 'sem-acesso') { showSemAcesso(); return; }
   route();
+}
+
+// Logado no Supabase (compartilhado com o HD360), mas fora da allowlist do painel.
+function showSemAcesso() {
+  view = 'sem-acesso';
+  appRoot.innerHTML = `
+    <div class="login"><div class="login__card">
+      <img class="login__mark" src="../logo/logo-header-colorido.png" alt="Dr. Márcio Teixeira" />
+      <h1 class="login__title">Sem acesso a este painel</h1>
+      <p class="login__sub">Seu login existe, mas não está liberado aqui. Peça acesso ao Fabiano.</p>
+      <button class="btn btn--primary" type="button" id="sair">Sair</button>
+    </div></div>`;
+  appRoot.querySelector('#sair').addEventListener('click', () => supabase.auth.signOut());
 }
 
 // Só troca de tela em transições reais entre logado/deslogado. Um TOKEN_REFRESHED

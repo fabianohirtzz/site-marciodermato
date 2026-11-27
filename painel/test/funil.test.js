@@ -56,3 +56,36 @@ test('diasNaEtapa conta dias inteiros', () => {
   assert.equal(diasNaEtapa({ atualizado_em: '2026-11-20T10:00:00Z' }, new Date('2026-11-27T09:00:00Z')), 6);
   assert.equal(diasNaEtapa({ atualizado_em: '2026-11-27T08:00:00Z' }, new Date('2026-11-27T09:00:00Z')), 0);
 });
+
+import { colunaDe, filtrarLeads } from '../lib/funil.js';
+
+test('faltou fica na coluna Agendado', () => {
+  assert.equal(colunaDe({ etapa: 'faltou' }), 'agendado');
+  assert.equal(colunaDe({ etapa: 'fechou' }), 'fechou');
+});
+
+const BASE = [
+  { id: 1, nome: 'Ana Souza', telefone: '5551999990001', origem: 'google_ads', etapa: 'em_conversa',
+    criado_em: '2026-11-03T12:00:00-03:00', atualizado_em: '2026-11-03T15:00:00Z' },
+  { id: 2, nome: 'Bruno', telefone: null, origem: 'outro', etapa: 'perdido',
+    criado_em: '2026-10-10T12:00:00-03:00', atualizado_em: '2026-10-11T15:00:00Z' },
+  { id: 3, nome: 'Carla Dias', telefone: '5551988887777', origem: 'outro', etapa: 'agendado',
+    criado_em: '2026-09-01T12:00:00-03:00', atualizado_em: '2026-09-02T15:00:00Z' },
+];
+const HOJE = new Date('2026-11-27T12:00:00Z');
+const ids = (ls) => ls.map((l) => l.id);
+
+test('busca por nome sem acento e por telefone em qualquer formato', () => {
+  assert.deepEqual(ids(filtrarLeads(BASE, { busca: 'ana' })), [1]);
+  assert.deepEqual(ids(filtrarLeads(BASE, { busca: 'cárla' })), [3]);
+  assert.deepEqual(ids(filtrarLeads(BASE, { busca: '98888-7777' })), [3]);
+});
+
+test('filtro de origem e de mês', () => {
+  assert.deepEqual(ids(filtrarLeads(BASE, { origem: 'outro' })), [2, 3]);
+  assert.deepEqual(ids(filtrarLeads(BASE, { mes: '2026-10' })), [2]);
+});
+
+test('sem desfecho há mais de 30 dias ignora fechou e perdido', () => {
+  assert.deepEqual(ids(filtrarLeads(BASE, { parados: true, hoje: HOJE })), [3]);
+});
