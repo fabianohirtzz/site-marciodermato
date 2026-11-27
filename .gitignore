@@ -22,3 +22,7 @@ tools/podcast/.tmp/
 *.wpress
 # unconverted Apple/QuickTime source video (convert to .mp4 before publishing)
 *.mov
+
+# dados de pacientes exportados da planilha: nunca no Git
+tools/leads/*.csv
+tools/leads/*.sql
