@@ -17,10 +17,11 @@ const appRoot = document.getElementById('app-root');
 
 let papel = null;
 
+// Ícones: no celular a barra lateral mostra só eles (o texto some pelo CSS).
 const NAV = [
-  { href: '#/funil', rotulo: 'Funil', rota: 'funil' },
-  { href: '#/relatorio', rotulo: 'Relatório', rota: 'relatorio' },
-  { href: '#/posts', rotulo: 'Posts', rota: 'posts' },
+  { href: '#/funil', rotulo: 'Funil', rota: 'funil', ico: '<path d="M3 4h18l-7 9v6l-4 2v-8z"/>' },
+  { href: '#/relatorio', rotulo: 'Relatório', rota: 'relatorio', ico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+  { href: '#/posts', rotulo: 'Posts', rota: 'posts', ico: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>' },
 ];
 
 function shell(innerTitle, ativa = 'posts') {
@@ -32,7 +33,7 @@ function shell(innerTitle, ativa = 'posts') {
           <span class="sidebar__word">Painel</span>
         </a>
         <nav class="sidebar__nav">
-          ${NAV.map((n) => `<a class="navitem${n.rota === ativa ? ' navitem--active' : ''}" href="${n.href}">${n.rotulo}</a>`).join('')}
+          ${NAV.map((n) => `<a class="navitem${n.rota === ativa ? ' navitem--active' : ''}" href="${n.href}" aria-label="${n.rotulo}"><span class="navitem__ico"><svg viewBox="0 0 24 24" aria-hidden="true">${n.ico}</svg></span><span>${n.rotulo}</span></a>`).join('')}
         </nav>
         <button class="navitem navitem--foot" type="button" id="logout">Sair</button>
       </aside>
