@@ -66,6 +66,8 @@ export function aplicarTransicao(lead, para, extras = {}) {
   } else if (para === 'faltou') {
     patch.compareceu = false;
   }
+  // Lead que volta de Perdido não carrega o motivo antigo.
+  if (lead.etapa === 'perdido' && para !== 'perdido') patch.motivo_perda = null;
   return { ok: true, patch };
 }
 

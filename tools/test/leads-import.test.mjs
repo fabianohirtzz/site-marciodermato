@@ -96,3 +96,9 @@ test('gerarSql escapa aspas e faz upsert', () => {
   assert.match(sql, /'D''Ávila'/);
   assert.match(sql, /on conflict \(registro, chave_import\) do update/);
 });
+
+test('importado começa a contar os dias parado desde o contato', () => {
+  const l = mapearLinha(linha({ Data: '16/7/2026', Nome: 'Paciente C', Contato: '1' }));
+  assert.equal(l.atualizado_em, l.criado_em);
+  assert.match(gerarSql([l], []), /atualizado_em/);
+});

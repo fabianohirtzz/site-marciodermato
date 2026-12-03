@@ -62,6 +62,7 @@ export function mapearLinha(c) {
 
   return {
     criado_em: `${data}T12:00:00-03:00`,
+    atualizado_em: `${data}T12:00:00-03:00`, // dias parado contam desde o contato, não desde a importação
     nome,
     telefone,
     cidade: String(c['Cidade'] ?? '').trim() || null,
@@ -105,7 +106,7 @@ const lit = (v) => {
   return `'${String(v).replace(/'/g, "''")}'`;
 };
 
-const COLS_LEAD = ['criado_em', 'nome', 'telefone', 'cidade', 'motivo', 'origem', 'rastreio', 'particular', 'etapa',
+const COLS_LEAD = ['criado_em', 'atualizado_em', 'nome', 'telefone', 'cidade', 'motivo', 'origem', 'rastreio', 'particular', 'etapa',
   'motivo_perda', 'data_consulta', 'compareceu', 'valor_consulta', 'valor_orcado', 'valor_vendido', 'procedimentos',
   'obs', 'registro', 'chave_import'];
 const COLS_INV = ['mes', 'canal', 'valor', 'cliques', 'meta'];
@@ -114,7 +115,7 @@ const COLS_INV = ['mes', 'canal', 'valor', 'cliques', 'meta'];
 export function gerarSql(leads, investimentos) {
   const partes = ['begin;'];
   if (leads.length) {
-    const upd = COLS_LEAD.filter((c) => !['registro', 'chave_import'].includes(c)).map((c) => `${c} = excluded.${c}`).join(', ');
+    const upd = COLS_LEAD.filter((c) => !['registro', 'chave_import', 'atualizado_em'].includes(c)).map((c) => `${c} = excluded.${c}`).join(', ');
     partes.push(`insert into public.mt_leads (${COLS_LEAD.join(', ')}) values\n` +
       leads.map((l) => `(${COLS_LEAD.map((c) => lit(l[c])).join(', ')})`).join(',\n') +
       `\non conflict (registro, chave_import) do update set ${upd};`);

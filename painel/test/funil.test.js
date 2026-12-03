@@ -45,7 +45,7 @@ test('compareceu e faltou marcam o booleano', () => {
 });
 
 test('voltar para etapa simples não exige nada', () => {
-  assert.deepEqual(aplicarTransicao({ etapa: 'perdido' }, 'em_conversa'), { ok: true, patch: { etapa: 'em_conversa' } });
+  assert.deepEqual(aplicarTransicao({ etapa: 'perdido' }, 'em_conversa'), { ok: true, patch: { etapa: 'em_conversa', motivo_perda: null } });
 });
 
 test('etapa desconhecida', () => {
@@ -88,4 +88,10 @@ test('filtro de origem e de mês', () => {
 
 test('sem desfecho há mais de 30 dias ignora fechou e perdido', () => {
   assert.deepEqual(ids(filtrarLeads(BASE, { parados: true, hoje: HOJE })), [3]);
+});
+
+test('sair de Perdido limpa o motivo da perda', () => {
+  assert.deepEqual(aplicarTransicao({ etapa: 'perdido', motivo_perda: 'achou_caro' }, 'agendado', { data_consulta: '2026-12-10' }).patch,
+    { etapa: 'agendado', data_consulta: '2026-12-10', motivo_perda: null });
+  assert.equal('motivo_perda' in aplicarTransicao({ etapa: 'novo' }, 'em_conversa').patch, false);
 });
