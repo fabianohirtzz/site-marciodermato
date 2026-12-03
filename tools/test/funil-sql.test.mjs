@@ -31,3 +31,23 @@ test('apagar lead exige admin', () => {
   assert.ok(del, 'política de delete em mt_leads ausente');
   assert.match(del, /mt_tem_acesso\(array\['admin'\]\)/);
 });
+
+const blog = readFileSync(new URL('../../supabase/painel-acesso-blog.sql', import.meta.url), 'utf8')
+  .toLowerCase().replace(/--[^\n]*/g, '');
+
+test('blog: nenhuma política aberta para qualquer logado', () => {
+  assert.doesNotMatch(blog, /using\s*\(\s*true\s*\)/);
+  assert.doesNotMatch(blog, /with check\s*\(\s*true\s*\)/);
+});
+
+test('blog: troca as políticas abertas e mantém a leitura pública dos publicados', () => {
+  for (const p of ['mt_posts_admin_all', 'mt_site_meta_read', 'mt_blog_images_admin_insert', 'mt_blog_images_admin_update', 'mt_blog_images_admin_delete']) {
+    assert.match(blog, new RegExp(`drop policy if exists ${p}`), p);
+  }
+  assert.doesNotMatch(blog, /drop policy if exists mt_posts_public_read/);
+  assert.doesNotMatch(blog, /drop policy if exists mt_blog_images_public_read/);
+  const politicas = blog.split(/create policy/).slice(1).map((p) => p.split(';')[0]);
+  assert.equal(politicas.length, 5);
+  for (const p of politicas) assert.match(p, /mt_tem_acesso\(/);
+  for (const p of politicas.filter((p) => /storage\.objects/.test(p))) assert.match(p, /bucket_id = 'marcio-blog-images'/);
+});

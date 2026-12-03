@@ -34,6 +34,9 @@ Deno.serve(async (req) => {
     });
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: 'Não autorizado.' }, 401);
+    // O Auth é compartilhado com o HD360: estar logado não basta, tem que estar na allowlist.
+    const { data: liberado } = await userClient.rpc('mt_tem_acesso', { papeis: ['admin', 'secretaria'] });
+    if (liberado !== true) return json({ error: 'Sem acesso a este painel.' }, 403);
 
     // 2. Marcar como publicando (service key ignora RLS).
     const admin = createClient(supabaseUrl, serviceKey);
