@@ -193,6 +193,9 @@ select.input{ appearance:none; background-image:url("data:image/svg+xml,%3Csvg x
 .login__mark{ width:48px; height:48px; object-fit:contain; margin-bottom:6px; }
 .login__title{ margin:0; font-family:var(--font-display); font-weight:400; font-size:32px; line-height:1; color:var(--lilas-ink); }
 .login__sub{ margin:0 0 18px; font-size:14px; color:var(--tinta-muted); }
+.login__check{ display:flex; align-items:center; gap:8px; margin:2px 0; font-size:14px; color:var(--tinta-muted); cursor:pointer; }
+.login__check input{ width:16px; height:16px; margin:0; accent-color:var(--lilas-ink); cursor:pointer; }
+.login__check + .login__submit{ margin-top:14px; }
 .login__submit{ width:100%; justify-content:center; margin-top:6px; }
 .login__err{ margin:12px 0 0; font-size:13px; font-weight:600; color:var(--rosa-ink); text-align:center; }
 

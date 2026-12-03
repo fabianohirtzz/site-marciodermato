@@ -9,8 +9,11 @@ import { toast } from './lib/ui.js';
 import { papelDoUsuario, telaInicial } from './lib/acesso.js';
 import { renderFunil } from './screens/funil.js';
 import { renderRelatorio } from './screens/relatorio.js';
+import { criarArmazenamento } from './lib/sessao.js';
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, storage: criarArmazenamento(localStorage, sessionStorage) },
+});
 
 const loginRoot = document.getElementById('login-root');
 const appRoot = document.getElementById('app-root');
