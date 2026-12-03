@@ -325,3 +325,4 @@ textarea.input{ resize:vertical; font-family:var(--font-body); }
 .g__area{ fill:var(--marca-soft); }
 .g__ponto{ fill:var(--surface); stroke:var(--marca); stroke-width:2; }
 .tabela-rolagem{ overflow-x:auto; }
+@media (max-width:560px){ .fbar__linha{ grid-template-columns:88px minmax(0,1fr) 32px; gap:2px 8px; } .fbar__r{ font-size:12px; } .rel__bloco{ padding:16px; } }
