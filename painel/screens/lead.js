@@ -9,14 +9,54 @@ const opcoes = (lista, atual) => lista.map((o) =>
 
 const ROTULO_ETAPA = Object.fromEntries([...ETAPAS.map((e) => [e.id, e.rotulo]), ['faltou', 'Faltou']]);
 
-function montarDialogo(html) {
+const BOTAO_X = '<button type="button" class="dlg__x" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+
+/**
+ * Abre um <dialog> modal. Fecha pelo X, por botões [data-fechar], pelo Esc e por
+ * clique fora da caixa. `antesDeFechar` (opcional, async) pode barrar o fechamento.
+ */
+function montarDialogo(html, { antesDeFechar } = {}) {
   const dlg = document.createElement('dialog');
   dlg.className = 'dlg';
   dlg.innerHTML = html;
   document.body.appendChild(dlg);
   dlg.addEventListener('close', () => dlg.remove());
+  let fechando = false;
+  const tentarFechar = async () => {
+    if (fechando) return;
+    fechando = true;
+    try {
+      if (!antesDeFechar || (await antesDeFechar())) dlg.close('cancelar');
+    } finally { fechando = false; }
+  };
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); tentarFechar(); });
+  // Clique fora: o pressionar e o soltar precisam acontecer no fundo (evita fechar
+  // quando a pessoa seleciona texto e solta o mouse fora da caixa).
+  let noFundo = false;
+  dlg.addEventListener('pointerdown', (e) => { noFundo = e.target === dlg; });
+  dlg.addEventListener('click', (e) => { if (noFundo && e.target === dlg) tentarFechar(); noFundo = false; });
+  dlg.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); tentarFechar(); }));
   dlg.showModal();
   return dlg;
+}
+
+/** Pergunta o que fazer com alterações não salvas: 'salvar' | 'descartar' | 'voltar'. */
+function perguntarAlteracoes() {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'dlg dlg--alerta';
+    d.innerHTML = `<form method="dialog" class="dlg__form">
+      <h2 class="dlg__title">Salvar as alterações?</h2>
+      <p class="dlg__texto">Você mudou informações deste lead e ainda não salvou.</p>
+      <div class="dlg__acoes dlg__acoes--alerta">
+        <button class="btn btn--quiet" value="voltar">Continuar editando</button>
+        <button class="btn btn--ghost" value="descartar">Sair sem salvar</button>
+        <button class="btn btn--primary" value="salvar">Salvar</button>
+      </div></form>`;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => { d.remove(); resolve(d.returnValue || 'voltar'); });
+    d.showModal();
+  });
 }
 
 const PERGUNTAS = {
@@ -40,10 +80,10 @@ export function pedirDados(falta) {
   return new Promise((resolve) => {
     const dlg = montarDialogo(`
       <form method="dialog" class="dlg__form">
-        <h2 class="dlg__title">${p.titulo}</h2>
+        <div class="dlg__topo"><h2 class="dlg__title">${p.titulo}</h2>${BOTAO_X}</div>
         ${p.campo}
         <div class="dlg__acoes">
-          <button class="btn btn--quiet" value="cancelar" formnovalidate>Cancelar</button>
+          <button class="btn btn--quiet" type="button" data-fechar>Cancelar</button>
           <button class="btn btn--primary" value="ok">Confirmar</button>
         </div>
       </form>`);
@@ -79,9 +119,11 @@ export async function abrirLead(lead, { supabase, editavel, onSalvo }) {
   const novo = !lead;
   const l = lead || { etapa: 'novo', origem: 'outro' };
   const ro = editavel ? '' : ' disabled';
+  let inicial = null;
+  const estado = () => JSON.stringify([...new FormData(dlg.querySelector('form'))]);
   const dlg = montarDialogo(`
     <form method="dialog" class="dlg__form dlg__form--ficha">
-      <h2 class="dlg__title">${novo ? 'Novo lead' : escapeHtml(l.nome || 'Lead sem nome')}</h2>
+      <div class="dlg__topo"><h2 class="dlg__title">${novo ? 'Novo lead' : escapeHtml(l.nome || 'Lead sem nome')}</h2>${BOTAO_X}</div>
       <div class="ficha">
         <label class="field"><span class="field__label">Nome</span><input class="input" name="nome" value="${val(l.nome)}"${ro}></label>
         <label class="field"><span class="field__label">Telefone</span><input class="input" name="telefone" inputmode="tel" value="${val(l.telefone)}"${ro}></label>
@@ -104,10 +146,18 @@ export async function abrirLead(lead, { supabase, editavel, onSalvo }) {
       ${novo ? '' : '<div class="historico" id="historico"><span class="field__label">Histórico</span><p class="historico__vazio">Carregando…</p></div>'}
       <p class="dlg__erro" id="erro" hidden></p>
       <div class="dlg__acoes">
-        <button class="btn btn--quiet" value="cancelar" formnovalidate>${editavel ? 'Cancelar' : 'Fechar'}</button>
+        <button class="btn btn--quiet" type="button" data-fechar>${editavel ? 'Cancelar' : 'Fechar'}</button>
         ${editavel ? '<button class="btn btn--primary" value="ok" id="salvar">Salvar</button>' : ''}
       </div>
-    </form>`);
+    </form>`, {
+    antesDeFechar: async () => {
+      if (!editavel || inicial === null || estado() === inicial) return true;
+      const r = await perguntarAlteracoes();
+      if (r === 'descartar') return true;
+      if (r === 'salvar') dlg.querySelector('#salvar').click();
+      return false;
+    },
+  });
 
   if (!novo) {
     supabase.from(EVENTOS_TABLE).select('de,para,em').eq('lead_id', l.id).order('em').then(({ data }) => {
@@ -121,6 +171,7 @@ export async function abrirLead(lead, { supabase, editavel, onSalvo }) {
 
   if (!editavel) return;
   const form = dlg.querySelector('form');
+  inicial = estado();
   dlg.querySelector('#salvar').addEventListener('click', async (ev) => {
     ev.preventDefault();
     const f = Object.fromEntries(new FormData(form));
