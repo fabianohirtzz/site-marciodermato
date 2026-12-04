@@ -4,6 +4,7 @@
 // Uso local: DIAS=30 node tools/metricas/coletar.mjs  (com as mesmas variáveis de ambiente)
 import * as ga4 from './lib/ga4.mjs';
 import * as youtube from './lib/youtube.mjs';
+import * as meta from './lib/meta.mjs';
 
 const env = process.env;
 const DIAS = Number(env.DIAS || 3);
@@ -20,6 +21,12 @@ const FONTES = [
     nome: 'ga4',
     pronta: () => env.GA4_PROPERTY_ID && env.GA4_SA_JSON,
     coletar: async (dia) => ga4.linhas(await ga4.buscar({ propertyId: env.GA4_PROPERTY_ID, sa: JSON.parse(env.GA4_SA_JSON) }, dia), dia),
+  },
+  {
+    nome: 'meta',
+    pronta: () => env.META_TOKEN && env.META_PAGE_ID && env.META_IG_ID,
+    coletar: async (dia) => meta.linhas(await meta.buscar({
+      token: env.META_TOKEN, pageId: env.META_PAGE_ID, igId: env.META_IG_ID }, dia), dia),
   },
   {
     nome: 'youtube',

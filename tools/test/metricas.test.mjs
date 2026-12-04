@@ -67,3 +67,43 @@ test('YouTube: totais do dia e vídeos com título', () => {
   assert.ok(ls.every((l) => l.fonte === 'youtube'));
   assert.deepEqual(linhasYt({ totais: { rows: [] }, videos: {} }, '2026-12-03'), []);
 });
+
+import * as meta from '../metricas/lib/meta.mjs';
+
+test('Meta: janela do dia em Porto Alegre', () => {
+  assert.deepEqual(meta.janela('2026-12-02'), { since: Date.parse('2026-12-02T03:00:00Z') / 1000, until: Date.parse('2026-12-03T03:00:00Z') / 1000 });
+});
+
+test('Meta: rótulo do post pela primeira linha da legenda', () => {
+  assert.equal(meta.rotuloPost({ caption: '\nVocê sabe? 🧴\n\nTexto', timestamp: '2026-12-02T14:00:00+0000' }), '02/12 · Você sabe? 🧴');
+  assert.equal(meta.rotuloPost({ media_type: 'VIDEO', timestamp: '2026-12-02T14:00:00+0000' }), '02/12 · video');
+  assert.equal(meta.rotuloPost({ caption: 'x'.repeat(100) }).length, 70);
+});
+
+test('Meta: linhas do dia, sem dado não vira zero', () => {
+  const ls = meta.linhas({
+    igAlcance: { data: [{ name: 'reach', total_value: { value: 164 } }] },
+    igSeguidores: null,
+    posts: { data: [
+      { id: '111', caption: 'Shampoo', timestamp: '2026-12-02T14:00:00+0000', insights: { data: [{ name: 'reach', values: [{ value: 213 }] }] } },
+      { id: '2222', caption: 'Shampoo', timestamp: '2026-12-02T18:00:00+0000', insights: { data: [{ name: 'reach', values: [{ value: 5 }] }] } },
+      { id: '333', caption: 'Sem alcance', insights: { data: [{ name: 'reach', values: [{ value: 0 }] }] } },
+    ] },
+    fb: { data: [{ name: 'page_total_media_view_unique', values: [{ value: 17 }] }, { name: 'page_daily_follows_unique', values: [{ value: 0 }] }] },
+  }, '2026-12-02');
+  assert.deepEqual(ls.map((l) => [l.fonte, l.metrica, l.dimensao, l.valor]), [
+    ['instagram', 'reach', '', 164],
+    ['instagram', 'post_reach', '02/12 · Shampoo', 213],
+    ['instagram', 'post_reach', '02/12 · Shampoo (2222)', 5],
+    ['facebook', 'page_media_view_unique', '', 17],
+    ['facebook', 'page_daily_follows', '', 0],
+  ]);
+  assert.ok(ls.every((l) => l.dia === '2026-12-02'));
+});
+
+test('Meta: seguidores novos só nos últimos 30 dias', () => {
+  const hoje = new Date('2026-12-04T12:00:00Z');
+  assert.equal(meta.foraDos30('2026-12-03', hoje), false);
+  assert.equal(meta.foraDos30('2026-11-05', hoje), false);
+  assert.equal(meta.foraDos30('2026-10-01', hoje), true);
+});

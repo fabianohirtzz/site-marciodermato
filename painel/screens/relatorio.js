@@ -23,7 +23,7 @@ const FONTES = [
   { id: 'instagram', titulo: 'Instagram', falta: 'Falta o usuário do sistema no Business Manager da Meta.',
     totais: [['reach', 'Alcance'], ['follower_count', 'Seguidores novos']], tops: [['post_reach', 'Posts com mais alcance']] },
   { id: 'facebook', titulo: 'Facebook', falta: 'Falta o usuário do sistema no Business Manager da Meta.',
-    totais: [['page_impressions_unique', 'Alcance'], ['page_follows', 'Seguidores']], tops: [] },
+    totais: [['page_media_view_unique', 'Alcance'], ['page_daily_follows', 'Seguidores novos']], tops: [] },
   { id: 'youtube', titulo: 'YouTube', falta: 'Falta o dono do canal autorizar a leitura.',
     totais: [['views', 'Visualizações'], ['subscribersGained', 'Inscritos novos'], ['subscribersLost', 'Inscritos perdidos']],
     tops: [['video_views', 'Vídeos mais vistos']] },
