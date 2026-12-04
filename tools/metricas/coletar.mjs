@@ -29,6 +29,16 @@ const FONTES = [
   },
 ];
 
+async function comRetentativa(fn, tentativas = 3) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); }
+    catch (e) {
+      if (i >= tentativas || !/ 5\d\d:/.test(e.message)) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * i));
+    }
+  }
+}
+
 async function gravar(linhas) {
   if (!linhas.length) return;
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/mt_metricas?on_conflict=dia,fonte,metrica,dimensao`, {
@@ -50,18 +60,24 @@ async function main() {
   let falhas = 0;
   for (const f of FONTES) {
     if (!f.pronta()) { console.log(`- ${f.nome}: sem acesso configurado, pulando.`); continue; }
-    try {
-      let total = 0;
-      for (const dia of dias) {
-        const linhas = await f.coletar(dia);
+    // Um dia com erro (as APIs às vezes devolvem 500) é tentado de novo e, se
+    // persistir, pulado: os outros dias seguem. A fonte só falha se nenhum dia entrou.
+    let total = 0;
+    const erros = [];
+    for (const dia of dias) {
+      try {
+        const linhas = await comRetentativa(() => f.coletar(dia));
         await gravar(linhas);
         total += linhas.length;
+      } catch (e) {
+        erros.push(`${dia}: ${e.message}`);
       }
-      console.log(`✓ ${f.nome}: ${total} linhas (${dias[0]} a ${dias.at(-1)})`);
-    } catch (e) {
-      falhas++;
-      console.error(`✗ ${f.nome}: ${e.message}`);
     }
+    const ok = dias.length - erros.length;
+    for (const e of erros.slice(0, 5)) console.error(`  ! ${f.nome} ${e}`);
+    if (erros.length > 5) console.error(`  ! ${f.nome}: mais ${erros.length - 5} dias com erro`);
+    if (ok === 0) { falhas++; console.error(`✗ ${f.nome}: nenhum dia coletado`); }
+    else console.log(`✓ ${f.nome}: ${total} linhas, ${ok}/${dias.length} dias (${dias[0]} a ${dias.at(-1)})`);
   }
   if (falhas) process.exit(1);
 }
