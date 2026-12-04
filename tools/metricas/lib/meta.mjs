@@ -1,8 +1,25 @@
 // Meta Graph API (token do usuário do sistema "painel-metricas" do portfólio do Dr.).
-// Instagram: alcance do dia, seguidores novos (a Meta só guarda 30 dias) e alcance
-// dos posts publicados no dia. Facebook: visualizadores únicos de mídia da Página
-// (substituto do page_impressions_unique, descontinuado) e seguidores novos.
+// Instagram: números do dia, seguidores novos (a Meta só guarda 30 dias), total de
+// seguidores (só nos dias recentes) e os posts publicados no dia com alcance,
+// visualizações e interações. Facebook: alcance (visualizadores únicos de mídia,
+// substituto do page_impressions_unique, descontinuado), visitas, engajamento,
+// seguidores novos/perdidos e o total de seguidores do dia.
 const G = 'https://graph.facebook.com/v23.0';
+
+export const IG_TOTAIS = ['reach', 'views', 'profile_views', 'accounts_engaged', 'total_interactions',
+  'likes', 'comments', 'saves', 'shares', 'website_clicks'];
+// Métrica da Graph API → nome gravado em mt_metricas.
+export const FB_METRICAS = {
+  page_total_media_view_unique: 'page_media_view_unique',
+  page_media_view: 'page_media_view',
+  page_views_total: 'page_views_total',
+  page_post_engagements: 'page_post_engagements',
+  page_daily_follows_unique: 'page_daily_follows',
+  page_daily_unfollows_unique: 'page_daily_unfollows',
+  page_video_views: 'page_video_views',
+  page_follows: 'followers_total',
+};
+const POST_METRICAS = { reach: 'post_reach', views: 'post_views', total_interactions: 'post_interactions' };
 
 /** Janela do dia em Porto Alegre, em segundos Unix: [00:00, 24:00) -03:00. */
 export function janela(dia) {
@@ -24,24 +41,24 @@ const valorTotal = (r, nome) => serie(r, nome)?.total_value?.value;
 const num = (v) => (v === undefined || v === null ? null : Number(v));
 
 /** Respostas do dia → linhas de mt_metricas. Métrica sem dado fica de fora (não vira zero). */
-export function linhas({ igAlcance, igSeguidores, posts, fb }, dia) {
+export function linhas({ igTotais, igSeguidores, igTotal, posts, fb }, dia) {
   const out = [];
   const add = (fonte, metrica, valor, dimensao = '') => {
     if (valor !== null && !Number.isNaN(valor)) out.push({ dia, fonte, metrica, dimensao, valor });
   };
-  add('instagram', 'reach', num(valorTotal(igAlcance, 'reach')));
+  for (const m of IG_TOTAIS) add('instagram', m, num(valorTotal(igTotais, m)));
   add('instagram', 'follower_count', num(valorSerie(igSeguidores, 'follower_count')));
+  add('instagram', 'followers_total', num(igTotal));
   const vistos = new Set();
-  for (const m of posts?.data ?? []) {
-    const alcance = num(m.insights?.data?.find((d) => d.name === 'reach')?.values?.[0]?.value);
-    if (!alcance) continue;
-    let rot = rotuloPost(m);
-    if (vistos.has(rot)) rot = `${rot} (${m.id.slice(-4)})`;
+  for (const p of posts?.data ?? []) {
+    const ins = Object.fromEntries((p.insights?.data ?? []).map((d) => [d.name, num(d.values?.[0]?.value)]));
+    if (!ins.reach && !ins.views) continue;
+    let rot = rotuloPost(p);
+    if (vistos.has(rot)) rot = `${rot} (${p.id.slice(-4)})`;
     vistos.add(rot);
-    add('instagram', 'post_reach', alcance, rot.slice(0, 200));
+    for (const [api, nome] of Object.entries(POST_METRICAS)) add('instagram', nome, ins[api] ?? null, rot.slice(0, 200));
   }
-  add('facebook', 'page_media_view_unique', num(valorSerie(fb, 'page_total_media_view_unique')));
-  add('facebook', 'page_daily_follows', num(valorSerie(fb, 'page_daily_follows_unique')));
+  for (const [api, nome] of Object.entries(FB_METRICAS)) add('facebook', nome, num(valorSerie(fb, api)));
   return out;
 }
 
@@ -65,21 +82,24 @@ async function tokenPagina(token, pageId) {
   return tokensPagina.get(pageId);
 }
 
-/** Dia (YYYY-MM-DD) já passou há mais de 29 dias? A Meta recusa follower_count antes disso. */
-export function foraDos30(dia, hoje = new Date()) {
-  return (hoje.getTime() - Date.parse(`${dia}T12:00:00Z`)) / 86400000 > 29.5;
-}
+const diasAtras = (dia, hoje) => (hoje.getTime() - Date.parse(`${dia}T12:00:00Z`)) / 86400000;
+/** Dia já passou há mais de 29 dias? A Meta recusa follower_count antes disso. */
+export const foraDos30 = (dia, hoje = new Date()) => diasAtras(dia, hoje) > 29.5;
+/** Até 3 dias atrás: só nesses o total de seguidores (que é "de agora") faz sentido. */
+export const recente = (dia, hoje = new Date()) => diasAtras(dia, hoje) <= 3.5;
 
 export async function buscar({ token, pageId, igId }, dia) {
   const { since, until } = janela(dia);
   const pt = await tokenPagina(token, pageId);
-  const [igAlcance, igSeguidores, posts, fb] = await Promise.all([
-    get(`${igId}/insights`, { metric: 'reach', metric_type: 'total_value', period: 'day', since, until, access_token: token }),
+  const [igTotais, igSeguidores, igPerfil, posts, fb] = await Promise.all([
+    get(`${igId}/insights`, { metric: IG_TOTAIS.join(','), metric_type: 'total_value', period: 'day', since, until, access_token: token }),
     foraDos30(dia) ? null
       : get(`${igId}/insights`, { metric: 'follower_count', period: 'day', since, until, access_token: token }).catch(() => null),
-    get(`${igId}/media`, { fields: 'id,caption,timestamp,media_type,insights.metric(reach)', since, until, limit: 50, access_token: token }),
-    get(`${pageId}/insights`, { metric: 'page_total_media_view_unique,page_daily_follows_unique', period: 'day',
+    recente(dia) ? get(igId, { fields: 'followers_count', access_token: token }) : null,
+    get(`${igId}/media`, { fields: `id,caption,timestamp,media_type,insights.metric(${Object.keys(POST_METRICAS).join(',')})`,
+      since, until, limit: 50, access_token: token }),
+    get(`${pageId}/insights`, { metric: Object.keys(FB_METRICAS).join(','), period: 'day',
       since: dia, until: new Date(Date.parse(dia) + 86400000).toISOString().slice(0, 10), access_token: pt }),
   ]);
-  return { igAlcance, igSeguidores, posts, fb };
+  return { igTotais, igSeguidores, igTotal: igPerfil?.followers_count, posts, fb };
 }

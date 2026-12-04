@@ -19,16 +19,20 @@ test('JWT da conta de serviço assinado em RS256', () => {
 
 const mv = (...v) => v.map((value) => ({ value: String(value) }));
 const RESP = {
-  totais: { rows: [{ metricValues: mv(23, 21, 61) }] },
-  paginas: { rows: [
+  totais: { rows: [{ metricValues: mv(23, 21, 15, 61, 12, 900, 2) }] },
+  tops: { pagePath: { rows: [
     { dimensionValues: [{ value: '/' }], metricValues: mv(20) },
     { dimensionValues: [{ value: '(not set)' }], metricValues: mv(2) },
   ] },
-  origens: { rows: [
+  sessionSourceMedium: { rows: [
     { dimensionValues: [{ value: 'google / cpc' }], metricValues: mv(15) },
     { dimensionValues: [{ value: '(data not available)' }], metricValues: mv(2) },
     { dimensionValues: [{ value: '(direct) / (none)' }], metricValues: mv(1) },
   ] },
+  eventName: { rows: [
+    { dimensionValues: [{ value: 'page_view' }], metricValues: mv(61) },
+    { dimensionValues: [{ value: 'clique_whatsapp' }], metricValues: mv(3) },
+  ] } },
 };
 
 test('GA4: totais sem dimensão, tops com dimensão e sem lixo', () => {
@@ -37,13 +41,16 @@ test('GA4: totais sem dimensão, tops com dimensão e sem lixo', () => {
   assert.deepEqual(em('sessions'), [['', 23]]);
   assert.deepEqual(em('activeUsers'), [['', 21]]);
   assert.deepEqual(em('screenPageViews'), [['', 61]]);
+  assert.deepEqual(em('newUsers'), [['', 15]]);
+  assert.deepEqual(em('keyEvents'), [['', 2]]);
+  assert.deepEqual(em('eventName'), [['clique_whatsapp', 3]]);
   assert.deepEqual(em('pagePath'), [['/', 20]]);
   assert.deepEqual(em('sessionSourceMedium'), [['google / cpc', 15], ['(direct) / (none)', 1]]);
   assert.ok(ls.every((l) => l.dia === '2026-12-03' && l.fonte === 'ga4'));
 });
 
 test('GA4: dia sem dados não gera linhas', () => {
-  assert.deepEqual(linhas({ totais: {}, paginas: {}, origens: {} }, '2026-12-03'), []);
+  assert.deepEqual(linhas({ totais: {}, tops: {} }, '2026-12-03'), []);
 });
 
 test('diasAte termina ontem no fuso de Porto Alegre', () => {
@@ -56,13 +63,17 @@ import { linhas as linhasYt } from '../metricas/lib/youtube.mjs';
 
 test('YouTube: totais do dia e vídeos com título', () => {
   const ls = linhasYt({
-    totais: { rows: [[120, 3, 1]] },
+    totais: { rows: [[120, 300, 9, 1, 2, 3, 1]] },
     videos: { rows: [['abc', 80], ['def', 40], ['zero', 0]] },
     titulos: { abc: 'Queda de cabelo tem cura?' },
+    trafego: { rows: [['YT_SEARCH', 70], ['SHORTS', 0]] },
+    inscritos: '1520',
   }, '2026-12-03');
   assert.deepEqual(ls.map((l) => [l.metrica, l.dimensao, l.valor]), [
-    ['views', '', 120], ['subscribersGained', '', 3], ['subscribersLost', '', 1],
+    ['views', '', 120], ['estimatedMinutesWatched', '', 300], ['likes', '', 9], ['comments', '', 1], ['shares', '', 2],
+    ['subscribersGained', '', 3], ['subscribersLost', '', 1],
     ['video_views', 'Queda de cabelo tem cura?', 80], ['video_views', 'def', 40],
+    ['trafego', 'YT_SEARCH', 70], ['subscriberCount', '', 1520],
   ]);
   assert.ok(ls.every((l) => l.fonte === 'youtube'));
   assert.deepEqual(linhasYt({ totais: { rows: [] }, videos: {} }, '2026-12-03'), []);
@@ -82,10 +93,11 @@ test('Meta: rótulo do post pela primeira linha da legenda', () => {
 
 test('Meta: linhas do dia, sem dado não vira zero', () => {
   const ls = meta.linhas({
-    igAlcance: { data: [{ name: 'reach', total_value: { value: 164 } }] },
+    igTotais: { data: [{ name: 'reach', total_value: { value: 164 } }] },
     igSeguidores: null,
+    igTotal: 6736,
     posts: { data: [
-      { id: '111', caption: 'Shampoo', timestamp: '2026-12-02T14:00:00+0000', insights: { data: [{ name: 'reach', values: [{ value: 213 }] }] } },
+      { id: '111', caption: 'Shampoo', timestamp: '2026-12-02T14:00:00+0000', insights: { data: [{ name: 'reach', values: [{ value: 213 }] }, { name: 'total_interactions', values: [{ value: 8 }] }] } },
       { id: '2222', caption: 'Shampoo', timestamp: '2026-12-02T18:00:00+0000', insights: { data: [{ name: 'reach', values: [{ value: 5 }] }] } },
       { id: '333', caption: 'Sem alcance', insights: { data: [{ name: 'reach', values: [{ value: 0 }] }] } },
     ] },
@@ -93,7 +105,9 @@ test('Meta: linhas do dia, sem dado não vira zero', () => {
   }, '2026-12-02');
   assert.deepEqual(ls.map((l) => [l.fonte, l.metrica, l.dimensao, l.valor]), [
     ['instagram', 'reach', '', 164],
+    ['instagram', 'followers_total', '', 6736],
     ['instagram', 'post_reach', '02/12 · Shampoo', 213],
+    ['instagram', 'post_interactions', '02/12 · Shampoo', 8],
     ['instagram', 'post_reach', '02/12 · Shampoo (2222)', 5],
     ['facebook', 'page_media_view_unique', '', 17],
     ['facebook', 'page_daily_follows', '', 0],

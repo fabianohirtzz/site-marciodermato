@@ -9,6 +9,7 @@ import { toast } from './lib/ui.js';
 import { papelDoUsuario, telaInicial } from './lib/acesso.js';
 import { renderFunil } from './screens/funil.js';
 import { renderRelatorio } from './screens/relatorio.js';
+import { renderMarketing, ABAS_MARKETING } from './screens/marketing.js';
 import { criarArmazenamento } from './lib/sessao.js';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -20,12 +21,33 @@ const appRoot = document.getElementById('app-root');
 
 let papel = null;
 
-// Ícones: no celular a barra lateral mostra só eles (o texto some pelo CSS).
+// Menu em seções. Ícones: no celular a barra lateral mostra só eles (o texto some pelo CSS).
+// Item com `embreve` aparece desabilitado, só para já organizar o que vem.
 const NAV = [
-  { href: '#/funil', rotulo: 'Funil', rota: 'funil', ico: '<path d="M3 4h18l-7 9v6l-4 2v-8z"/>' },
-  { href: '#/relatorio', rotulo: 'Relatório', rota: 'relatorio', ico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
-  { href: '#/posts', rotulo: 'Posts', rota: 'posts', ico: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>' },
+  { secao: 'Gestão', itens: [
+    { rota: 'funil', rotulo: 'Funil', titulo: 'Funil de leads', ico: '<path d="M3 4h18l-7 9v6l-4 2v-8z"/>' },
+    { rota: 'relatorio', rotulo: 'Relatório', titulo: 'Relatório', ico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+  ] },
+  { secao: 'Marketing', itens: [
+    { rota: 'analytics', rotulo: 'Analytics', titulo: 'Analytics do site', ico: '<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>' },
+    { rota: 'instagram', rotulo: 'Instagram', titulo: 'Instagram', ico: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>' },
+    { rota: 'facebook', rotulo: 'Facebook', titulo: 'Facebook', ico: '<path d="M15 3h-2a4 4 0 0 0-4 4v3H7v4h2v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h2z"/>' },
+    { rota: 'youtube', rotulo: 'YouTube', titulo: 'Canal do YouTube', ico: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>' },
+  ] },
+  { secao: 'Site', itens: [
+    { rota: 'posts', rotulo: 'Posts', titulo: 'Posts', ico: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>' },
+  ] },
+  { secao: 'Atendimento', itens: [
+    { rota: 'whatsapp', rotulo: 'Robô WhatsApp', embreve: true, ico: '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2-5.4A8.4 8.4 0 1 1 21 11.5z"/>' },
+  ] },
 ];
+const ITENS = NAV.flatMap((s) => s.itens);
+
+function itemNav(n, ativa) {
+  const corpo = `<span class="navitem__ico"><svg viewBox="0 0 24 24" aria-hidden="true">${n.ico}</svg></span><span>${n.rotulo}</span>`;
+  if (n.embreve) return `<span class="navitem navitem--embreve" aria-disabled="true" title="Em breve">${corpo}<span class="navitem__tag">em breve</span></span>`;
+  return `<a class="navitem${n.rota === ativa ? ' navitem--active' : ''}" href="#/${n.rota}" aria-label="${n.rotulo}"${n.rota === ativa ? ' aria-current="page"' : ''}>${corpo}</a>`;
+}
 
 function shell(innerTitle, ativa = 'posts') {
   appRoot.innerHTML = `
@@ -36,7 +58,7 @@ function shell(innerTitle, ativa = 'posts') {
           <span class="sidebar__word">Painel</span>
         </a>
         <nav class="sidebar__nav">
-          ${NAV.map((n) => `<a class="navitem${n.rota === ativa ? ' navitem--active' : ''}" href="${n.href}" aria-label="${n.rotulo}"><span class="navitem__ico"><svg viewBox="0 0 24 24" aria-hidden="true">${n.ico}</svg></span><span>${n.rotulo}</span></a>`).join('')}
+          ${NAV.map((s) => `<div class="navsec"><span class="navsec__t">${s.secao}</span>${s.itens.map((n) => itemNav(n, ativa)).join('')}</div>`).join('')}
         </nav>
         <button class="navitem navitem--foot" type="button" id="logout">Sair</button>
       </aside>
@@ -107,6 +129,12 @@ async function route() {
   if (hash.startsWith('#/relatorio')) {
     const work = shell('Relatório', 'relatorio');
     await renderRelatorio(work, { supabase, papel });
+    return;
+  }
+  const mkt = ITENS.find((n) => n.rota in ABAS_MARKETING && hash.startsWith(`#/${n.rota}`));
+  if (mkt) {
+    const work = shell(mkt.titulo, mkt.rota);
+    await renderMarketing(work, { supabase, aba: mkt.rota });
     return;
   }
   const work = shell('Posts', 'posts');

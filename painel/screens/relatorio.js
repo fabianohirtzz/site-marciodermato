@@ -1,13 +1,12 @@
-// Relatório mensal: funil, dinheiro, perdas, origem, evolução e as métricas
-// externas (GA4, Instagram, Facebook, YouTube) coletadas em mt_metricas.
-import { escapeHtml, toast } from '../lib/ui.js';
+// Relatório mensal de gestão: funil, dinheiro, perdas, origem e evolução.
+// As métricas de marketing (GA4, Instagram, Facebook, YouTube) ficam em screens/marketing.js.
+import { toast } from '../lib/ui.js';
 import { resumoDoMes, evolucao } from '../lib/relatorio.js';
 import { ORIGENS, MOTIVOS_PERDA } from '../lib/funil.js';
-import { LEADS_TABLE, INVEST_TABLE, METRICAS_TABLE } from '../config.js';
+import { LEADS_TABLE, INVEST_TABLE } from '../config.js';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const BRL2 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const INT = new Intl.NumberFormat('pt-BR');
 const PCT = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
 const MES_LONGO = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const MES_CURTO = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
@@ -16,18 +15,6 @@ const ou = (v, fmt) => (v === null || v === undefined ? '<span class="kpi__nada"
 const ROT_ORIGEM = Object.fromEntries(ORIGENS.map((o) => [o.id, o.rotulo]));
 const ROT_PERDA = Object.fromEntries(MOTIVOS_PERDA.map((m) => [m.id, m.rotulo]));
 
-const FONTES = [
-  { id: 'ga4', titulo: 'Site', falta: 'Falta liberar a leitura do Google Analytics para a conta de serviço.',
-    totais: [['sessions', 'Visitas'], ['activeUsers', 'Pessoas'], ['screenPageViews', 'Páginas vistas']],
-    tops: [['pagePath', 'Páginas mais vistas'], ['sessionSourceMedium', 'De onde vieram']] },
-  { id: 'instagram', titulo: 'Instagram', falta: 'Falta o usuário do sistema no Business Manager da Meta.',
-    totais: [['reach', 'Alcance'], ['follower_count', 'Seguidores novos']], tops: [['post_reach', 'Posts com mais alcance']] },
-  { id: 'facebook', titulo: 'Facebook', falta: 'Falta o usuário do sistema no Business Manager da Meta.',
-    totais: [['page_media_view_unique', 'Alcance'], ['page_daily_follows', 'Seguidores novos']], tops: [] },
-  { id: 'youtube', titulo: 'YouTube', falta: 'Falta o dono do canal autorizar a leitura.',
-    totais: [['views', 'Visualizações'], ['subscribersGained', 'Inscritos novos'], ['subscribersLost', 'Inscritos perdidos']],
-    tops: [['video_views', 'Vídeos mais vistos']] },
-];
 
 function mesAnterior(hoje = new Date()) {
   const d = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 1, 15));
@@ -55,26 +42,6 @@ function graficoEvolucao(serie) {
   </svg>`;
 }
 
-function blocoFonte(f, linhas) {
-  if (!linhas.length) {
-    return `<section class="rel__bloco rel__bloco--espera"><h2 class="rel__h">${f.titulo}</h2>
-      <p class="rel__espera">Aguardando acesso</p><p class="rel__nota">${f.falta}</p></section>`;
-  }
-  const soma = (metrica, dim = '') => linhas.filter((l) => l.metrica === metrica && l.dimensao === dim).reduce((s, l) => s + Number(l.valor), 0);
-  const top = (metrica) => {
-    const m = new Map();
-    for (const l of linhas.filter((l) => l.metrica === metrica && l.dimensao)) m.set(l.dimensao, (m.get(l.dimensao) || 0) + Number(l.valor));
-    return [...m].sort((a, b) => b[1] - a[1]).slice(0, 5);
-  };
-  return `<section class="rel__bloco"><h2 class="rel__h">${f.titulo}</h2>
-    <div class="kpis kpis--3">${f.totais.map(([m, r]) => `<div class="kpi"><span class="kpi__r">${r}</span><span class="kpi__v">${INT.format(soma(m))}</span></div>`).join('')}</div>
-    ${f.tops.map(([m, r]) => {
-      const t = top(m);
-      return t.length ? `<h3 class="rel__sub">${r}</h3><ol class="toplista">${t.map(([d, v]) => `<li><span class="toplista__d">${escapeHtml(d)}</span><span class="toplista__v">${INT.format(v)}</span></li>`).join('')}</ol>` : '';
-    }).join('')}
-  </section>`;
-}
-
 export async function renderRelatorio(work, { supabase, papel }) {
   work.innerHTML = '<div class="skel" aria-hidden="true"><span class="skel__row"></span><span class="skel__row"></span></div>';
   const [rl, ri] = await Promise.all([
@@ -90,15 +57,12 @@ export async function renderRelatorio(work, { supabase, papel }) {
   const meses = evolucao(leads, invest).map((s) => s.mes).reverse();
   let mes = meses.includes(mesAnterior()) ? mesAnterior() : (meses[0] || mesAnterior());
 
-  async function desenhar() {
+  function desenhar() {
     const r = resumoDoMes(leads, invest, mes);
     const serie = evolucao(leads, invest); // recalculada: o investimento pode ter sido lançado agora
     const f = r.funil;
     const etapas = [['Leads', f.leads], ['Em conversa', f.conversa], ['Agendaram', f.agendados], ['Compareceram', f.compareceram], ['Fecharam', f.fecharam]];
     const d = r.dinheiro;
-    const [ini, fim] = [`${mes}-01`, new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).toISOString().slice(0, 10)];
-    const { data: met } = await supabase.from(METRICAS_TABLE).select('fonte,metrica,dimensao,valor').gte('dia', ini).lte('dia', fim);
-    const metricas = met || [];
 
     work.innerHTML = `
       <div class="rel">
@@ -145,7 +109,6 @@ export async function renderRelatorio(work, { supabase, papel }) {
             <tbody>${[...serie].reverse().map((s) => `<tr><td>${nomeMes(s.mes)}</td><td class="table__num">${s.leads}</td><td class="table__num">${s.investimento ? BRL2.format(s.investimento) : '-'}</td><td class="table__num">${s.cpl === null ? '-' : BRL2.format(s.cpl)}</td><td class="table__num">${BRL.format(s.vendido)}</td></tr>`).join('')}</tbody></table></div>
         </section>
 
-        <div class="rel__fontes">${FONTES.map((fo) => blocoFonte(fo, metricas.filter((m) => m.fonte === fo.id))).join('')}</div>
       </div>`;
 
     work.querySelector('#r-mes').addEventListener('change', (e) => { mes = e.target.value; desenhar(); });
@@ -181,5 +144,5 @@ export async function renderRelatorio(work, { supabase, papel }) {
     });
   }
 
-  await desenhar();
+  desenhar();
 }
