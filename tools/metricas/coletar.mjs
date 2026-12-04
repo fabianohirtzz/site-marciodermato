@@ -3,6 +3,7 @@
 // Regrava os últimos DIAS dias (padrão 3), porque GA4 e redes consolidam com atraso.
 // Uso local: DIAS=30 node tools/metricas/coletar.mjs  (com as mesmas variáveis de ambiente)
 import * as ga4 from './lib/ga4.mjs';
+import * as youtube from './lib/youtube.mjs';
 
 const env = process.env;
 const DIAS = Number(env.DIAS || 3);
@@ -19,6 +20,12 @@ const FONTES = [
     nome: 'ga4',
     pronta: () => env.GA4_PROPERTY_ID && env.GA4_SA_JSON,
     coletar: async (dia) => ga4.linhas(await ga4.buscar({ propertyId: env.GA4_PROPERTY_ID, sa: JSON.parse(env.GA4_SA_JSON) }, dia), dia),
+  },
+  {
+    nome: 'youtube',
+    pronta: () => env.YT_CLIENT_ID && env.YT_CLIENT_SECRET && env.YT_REFRESH_TOKEN,
+    coletar: async (dia) => youtube.linhas(await youtube.buscar({
+      clientId: env.YT_CLIENT_ID, clientSecret: env.YT_CLIENT_SECRET, refreshToken: env.YT_REFRESH_TOKEN }, dia), dia),
   },
 ];
 

@@ -51,3 +51,19 @@ test('diasAte termina ontem no fuso de Porto Alegre', () => {
   assert.deepEqual(diasAte(3, new Date('2026-12-04T02:00:00Z')), ['2026-11-30', '2026-12-01', '2026-12-02']);
   assert.deepEqual(diasAte(1, new Date('2026-12-04T12:00:00Z')), ['2026-12-03']);
 });
+
+import { linhas as linhasYt } from '../metricas/lib/youtube.mjs';
+
+test('YouTube: totais do dia e vídeos com título', () => {
+  const ls = linhasYt({
+    totais: { rows: [[120, 3, 1]] },
+    videos: { rows: [['abc', 80], ['def', 40], ['zero', 0]] },
+    titulos: { abc: 'Queda de cabelo tem cura?' },
+  }, '2026-12-03');
+  assert.deepEqual(ls.map((l) => [l.metrica, l.dimensao, l.valor]), [
+    ['views', '', 120], ['subscribersGained', '', 3], ['subscribersLost', '', 1],
+    ['video_views', 'Queda de cabelo tem cura?', 80], ['video_views', 'def', 40],
+  ]);
+  assert.ok(ls.every((l) => l.fonte === 'youtube'));
+  assert.deepEqual(linhasYt({ totais: { rows: [] }, videos: {} }, '2026-12-03'), []);
+});
