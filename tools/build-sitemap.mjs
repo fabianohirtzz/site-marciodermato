@@ -18,6 +18,7 @@ const ROOT_PAGES = [
   ['contato.html', '/contato.html', '0.7'],
   ['podcast.html', '/podcast.html', '0.6'],
   ['blog.html', '/blog.html', '0.6'],
+  ['politica-de-privacidade.html', '/politica-de-privacidade.html', '0.2'],
 ];
 
 /* Subpastas cujo index.html é uma página pública. */
