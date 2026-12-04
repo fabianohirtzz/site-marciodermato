@@ -82,3 +82,11 @@ test('telefone estranho não perde o lead', () => {
   assert.equal(r.lead.rastreio.telefone_digitado, '123');
   assert.equal('criado_em' in r.lead, false);
 });
+
+test('geo do MeuTrack vira cidade e sai do resumo', () => {
+  const r = mapearMeutrack({ eventId: 'e3', contact: { name: 'Ana', phone: '51999990002' },
+    fields: { mensagem: 'teste', geo: { country: 'BR', region: 'Rio Grande do Sul', city: 'Guaíba' } } });
+  assert.equal(r.lead.cidade, 'Guaíba / Rio Grande do Sul');
+  assert.equal(r.lead.motivo, 'mensagem: teste');
+  assert.equal(mapearMeutrack(EXEMPLO).lead.cidade, null);
+});

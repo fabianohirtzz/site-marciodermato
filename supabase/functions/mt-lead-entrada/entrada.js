@@ -41,7 +41,8 @@ export function origemDe(a = {}) {
   return 'outro';
 }
 
-const CONTATO = new Set(['name', 'nome', 'phone', 'telefone', 'whatsapp', 'email', 'e-mail', 'instagram']);
+// Contato e localização têm campo próprio no lead; não repetem no resumo.
+const CONTATO = new Set(['name', 'nome', 'phone', 'telefone', 'whatsapp', 'email', 'e-mail', 'instagram', 'geo']);
 
 /** Respostas do quiz em uma linha legível para o card ("chave: valor · ..."). */
 export function resumoRespostas(fields) {
@@ -74,9 +75,11 @@ export function mapearMeutrack(body) {
   if (!nome && !telefone && !email && !c.phone) return { acao: 'ignorar', motivo: 'sem_contato' };
 
   const quando = body.time && !Number.isNaN(Date.parse(body.time)) ? new Date(body.time).toISOString() : null;
+  const geo = body.fields?.geo && typeof body.fields.geo === 'object' ? body.fields.geo : {};
   const lead = {
     nome,
     telefone,
+    cidade: [geo.city, geo.region].filter(Boolean).join(' / ') || null,
     motivo: resumoRespostas(body.fields),
     origem: origemDe(body.attribution),
     etapa: 'novo',
