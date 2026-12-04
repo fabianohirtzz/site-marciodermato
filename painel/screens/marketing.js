@@ -24,7 +24,7 @@ const FMT = { int: (v) => INT.format(Math.round(v)), dec: (v) => DEC.format(v), 
 const CANAIS = {
   'Organic Search': 'Busca orgânica', 'Paid Search': 'Busca paga (Google Ads)', Direct: 'Direto',
   'Organic Social': 'Redes sociais', 'Paid Social': 'Redes sociais pagas', Referral: 'Outros sites',
-  Unassigned: 'Não identificado', 'Cross-network': 'Performance Max', 'Organic Video': 'Vídeo orgânico',
+  Unassigned: 'Não identificado', 'AI Assistant': 'Assistentes de IA (ChatGPT etc.)', 'Cross-network': 'Performance Max', 'Organic Video': 'Vídeo orgânico',
   'Paid Video': 'Vídeo pago', Email: 'E-mail', Display: 'Display', 'Organic Shopping': 'Shopping orgânico',
   'Paid Shopping': 'Shopping pago', 'Paid Other': 'Outros pagos', SMS: 'SMS', Affiliates: 'Afiliados', Audio: 'Áudio',
   'Mobile Push Notifications': 'Notificações',

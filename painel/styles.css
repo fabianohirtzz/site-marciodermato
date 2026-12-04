@@ -316,8 +316,8 @@ textarea.input{ resize:vertical; font-family:var(--font-body); }
 .delta--igual{ background:var(--creme-deep); color:var(--tinta-muted); }
 .kpi[title]{ cursor:help; }
 .kpi__i{ font-size:11px; color:var(--tinta-soft); }
-.toplista--barras li{ position:relative; padding:9px 10px; border-bottom:0; border-radius:8px; isolation:isolate; }
-.toplista--barras li::before{ content:""; position:absolute; inset:0 auto 0 0; width:var(--p); background:var(--marca-wash); border-radius:8px; z-index:-1; }
+.toplista.toplista--barras li{ position:relative; padding:9px 10px; border-bottom:0; border-radius:8px; isolation:isolate; }
+.toplista.toplista--barras li::before{ content:""; position:absolute; inset:0 auto 0 0; width:var(--p); background:var(--marca-wash); border-radius:8px; z-index:-1; }
 .toplista--barras{ gap:4px; }
 .toplista__v small{ margin-left:4px; font-weight:500; color:var(--tinta-muted); }
 .g__barra{ fill:var(--marca); }
