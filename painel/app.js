@@ -30,6 +30,7 @@ const NAV = [
   ] },
   { secao: 'Marketing', itens: [
     { rota: 'analytics', rotulo: 'Analytics', titulo: 'Analytics do site', ico: '<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>' },
+    { rota: 'googleads', rotulo: 'Google Ads', titulo: 'Google Ads', ico: '<path d="m9.5 4 7 12"/><path d="M14.5 4 7.5 16"/><circle cx="6" cy="18" r="2.5"/><path d="M3 21h18"/>' },
     { rota: 'instagram', rotulo: 'Instagram', titulo: 'Instagram', ico: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>' },
     { rota: 'facebook', rotulo: 'Facebook', titulo: 'Facebook', ico: '<path d="M15 3h-2a4 4 0 0 0-4 4v3H7v4h2v7h4v-7h3l1-4h-4V7a1 1 0 0 1 1-1h2z"/>' },
     { rota: 'youtube', rotulo: 'YouTube', titulo: 'Canal do YouTube', ico: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>' },

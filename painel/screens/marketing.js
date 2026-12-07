@@ -1,4 +1,4 @@
-// Abas de Marketing (Analytics, Instagram, Facebook, YouTube): números do mês com
+// Abas de Marketing (Analytics, Google Ads, Instagram, Facebook, YouTube): números do mês com
 // comparação, gráfico diário e rankings, a partir de mt_metricas (coleta diária).
 import { escapeHtml } from '../lib/ui.js';
 import { METRICAS_TABLE } from '../config.js';
@@ -18,7 +18,8 @@ function duracao(seg) {
   if (m < 60) return `${m}min ${String(s % 60).padStart(2, '0')}s`;
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}min`;
 }
-const FMT = { int: (v) => INT.format(Math.round(v)), dec: (v) => DEC.format(v), pct: (v) => PCT.format(v), dur: duracao };
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const FMT = { brl: (v) => BRL.format(v), int: (v) => INT.format(Math.round(v)), dec: (v) => DEC.format(v), pct: (v) => PCT.format(v), dur: duracao };
 
 // Tradução das dimensões que chegam em inglês das APIs.
 const CANAIS = {
@@ -28,6 +29,11 @@ const CANAIS = {
   'Paid Video': 'Vídeo pago', Email: 'E-mail', Display: 'Display', 'Organic Shopping': 'Shopping orgânico',
   'Paid Shopping': 'Shopping pago', 'Paid Other': 'Outros pagos', SMS: 'SMS', Affiliates: 'Afiliados', Audio: 'Áudio',
   'Mobile Push Notifications': 'Notificações',
+};
+const EVENTOS = {
+  clique_whatsapp: 'Clique no WhatsApp', whatsapp_click: 'Clique no WhatsApp', form_start: 'Começou o formulário',
+  form_submit: 'Enviou o formulário', generate_lead: 'Virou lead', click: 'Clique em link externo',
+  file_download: 'Baixou arquivo', video_start: 'Começou um vídeo', phone_click: 'Clique no telefone',
 };
 const DISPOSITIVOS = { mobile: 'Celular', desktop: 'Computador', tablet: 'Tablet', smart_tv: 'TV' };
 const TRAFEGO_YT = {
@@ -42,7 +48,7 @@ const TRAFEGO_YT = {
 // Cada KPI: [rótulo, função(a) → valor, formato, { menorMelhor, destaque, dica }]
 const FONTES = {
   analytics: {
-    fonte: 'ga4', titulo: 'Analytics', aguardando: 'Falta liberar a leitura do Google Analytics para a conta de serviço.',
+    fonte: 'ga4', semPrefixo: 'ads_', titulo: 'Analytics', aguardando: 'Falta liberar a leitura do Google Analytics para a conta de serviço.',
     kpis: [
       ['Visitas', (a) => a.soma('sessions'), 'int', { destaque: true }],
       ['Usuários', (a) => a.soma('activeUsers'), 'int', { dica: 'Soma dos usuários de cada dia: quem volta em dias diferentes conta mais de uma vez.' }],
@@ -64,6 +70,31 @@ const FONTES = {
       ['city', 'Cidades'],
       ['eventName', 'Eventos'],
     ],
+  },
+  googleads: {
+    fonte: 'ga4', prefixo: 'ads_', titulo: 'Google Ads',
+    aguardando: 'Os dados do Google Ads chegam pelo GA4 vinculado, um dia depois de cada coleta.',
+    kpis: [
+      ['Investimento', (a) => a.soma('ads_custo'), 'brl', { destaque: true, neutro: true }],
+      ['Cliques', (a) => a.soma('ads_cliques'), 'int', { destaque: true }],
+      ['Impressões', (a) => a.soma('ads_impressoes'), 'int'],
+      ['CTR', (a) => razao(a.soma('ads_cliques'), a.soma('ads_impressoes')), 'pct', { dica: 'Cliques ÷ impressões: quanto do público que viu o anúncio clicou.' }],
+      ['CPC médio', (a) => razao(a.soma('ads_custo'), a.soma('ads_cliques')), 'brl', { menorMelhor: true, dica: 'Investimento ÷ cliques.' }],
+      ['Visitas pelo anúncio', (a) => a.soma('ads_sessoes'), 'int', { dica: 'Visitas ao site com origem google / cpc, segundo o GA4.' }],
+      ['Taxa de engajamento', (a) => razao(a.soma('ads_engajadas'), a.soma('ads_sessoes')), 'pct', { dica: 'Visitas do anúncio com mais de 10 segundos, 2 páginas ou uma conversão.' }],
+      ['Conversões', (a) => a.soma('ads_conversoes'), 'int', { destaque: true, dica: 'Eventos principais do GA4 (ex.: clique no WhatsApp) feitos por quem veio do anúncio.' }],
+      ['Custo por conversão', (a) => razao(a.soma('ads_custo'), a.soma('ads_conversoes')), 'brl', { menorMelhor: true }],
+    ],
+    series: [['ads_custo', 'Investimento'], ['ads_cliques', 'Cliques'], ['ads_sessoes', 'Visitas pelo anúncio'], ['ads_conversoes', 'Conversões']],
+    tops: [
+      ['ads_camp_custo', 'Investimento por campanha', undefined, { fmt: 'brl' }],
+      ['ads_camp_cliques', 'Cliques por campanha'],
+      ['ads_camp_sessoes', 'Visitas por campanha', (d) => (d === '(organic)' ? 'Sem campanha identificada' : d)],
+      ['ads_camp_conversoes', 'Conversões por campanha'],
+      ['ads_entrada', 'Páginas de entrada do anúncio'],
+      ['ads_evento', 'O que fizeram no site', (d) => EVENTOS[d] || d],
+    ],
+    nota: 'Investimento, cliques e impressões vêm do Google Ads; visitas e conversões, do GA4. Os valores não batem 1 a 1, porque nem todo clique vira visita registrada.',
   },
   instagram: {
     fonte: 'instagram', titulo: 'Instagram', aguardando: 'Falta o usuário do sistema no Business Manager da Meta.',
@@ -129,20 +160,27 @@ const FONTES = {
   },
 };
 
+// Google Ads e Analytics dividem a fonte 'ga4': o prefixo das métricas separa um do outro.
+function filtrar(q, cfg) {
+  if (cfg.prefixo) return q.like('metrica', `${cfg.prefixo}%`);
+  if (cfg.semPrefixo) return q.not('metrica', 'like', `${cfg.semPrefixo}%`);
+  return q;
+}
+
 /** Busca todas as linhas da fonte no intervalo, em páginas de 1000 (limite do PostgREST). */
-async function buscarLinhas(supabase, fonte, ini, fim) {
+async function buscarLinhas(supabase, cfg, ini, fim) {
   const out = [];
   for (let de = 0; ; de += 1000) {
-    const { data, error } = await supabase.from(METRICAS_TABLE).select('dia,metrica,dimensao,valor')
-      .eq('fonte', fonte).gte('dia', ini).lte('dia', fim).order('dia').range(de, de + 999);
+    const { data, error } = await filtrar(supabase.from(METRICAS_TABLE).select('dia,metrica,dimensao,valor')
+      .eq('fonte', cfg.fonte), cfg).gte('dia', ini).lte('dia', fim).order('dia').range(de, de + 999);
     if (error) throw error;
     out.push(...data);
     if (data.length < 1000) return out;
   }
 }
 
-async function limitesDaFonte(supabase, fonte) {
-  const ponta = (asc) => supabase.from(METRICAS_TABLE).select('dia').eq('fonte', fonte).order('dia', { ascending: asc }).limit(1).maybeSingle();
+async function limitesDaFonte(supabase, cfg) {
+  const ponta = (asc) => filtrar(supabase.from(METRICAS_TABLE).select('dia').eq('fonte', cfg.fonte), cfg).order('dia', { ascending: asc }).limit(1).maybeSingle();
   const [a, b] = await Promise.all([ponta(true), ponta(false)]);
   return a.data && b.data ? { primeiro: a.data.dia, ultimo: b.data.dia } : null;
 }
@@ -153,8 +191,9 @@ function mesesEntre(ini, fim) {
   return out;
 }
 
-function selo(v, menorMelhor) {
+function selo(v, menorMelhor, neutro) {
   if (v === null || !Number.isFinite(v)) return '';
+  if (neutro) return `<span class="delta delta--igual">${v > 0 ? '▲' : v < 0 ? '▼' : '='} ${PCT.format(Math.abs(v))}</span>`;
   if (Math.abs(v) < 0.005) return '<span class="delta delta--igual">= igual</span>';
   const bom = menorMelhor ? v < 0 : v > 0;
   return `<span class="delta ${bom ? 'delta--bom' : 'delta--ruim'}">${v > 0 ? '▲' : '▼'} ${PCT.format(Math.abs(v))}</span>`;
@@ -180,20 +219,20 @@ function grafico(serie, rotulo) {
   return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(rotulo)} por dia">${grade}${barras}</svg>`;
 }
 
-function ranking([metrica, titulo, traduz = (d) => d, { parte } = {}], a) {
+function ranking([metrica, titulo, traduz = (d) => d, { parte, fmt = 'int' } = {}], a) {
   const t = a.top(metrica, 10);
   if (!t.length) return '';
   const total = parte ? a.top(metrica, 999).reduce((s, [, v]) => s + v, 0) : t[0][1];
   return `<section class="rel__bloco"><h2 class="rel__h">${titulo}</h2><ol class="toplista toplista--barras">${t.map(([d, v]) => `
     <li style="--p:${Math.max(2, (v / (total || 1)) * 100)}%"><span class="toplista__d">${escapeHtml(traduz(d))}</span>
-      <span class="toplista__v">${INT.format(v)}${parte ? ` <small>${PCT.format(v / (total || 1))}</small>` : ''}</span></li>`).join('')}</ol></section>`;
+      <span class="toplista__v">${FMT[fmt](v)}${parte ? ` <small>${PCT.format(v / (total || 1))}</small>` : ''}</span></li>`).join('')}</ol></section>`;
 }
 
 export async function renderMarketing(work, { supabase, aba }) {
   const cfg = FONTES[aba];
   work.innerHTML = '<div class="skel" aria-hidden="true"><span class="skel__row"></span><span class="skel__row"></span></div>';
   let limites;
-  try { limites = await limitesDaFonte(supabase, cfg.fonte); } catch { limites = undefined; }
+  try { limites = await limitesDaFonte(supabase, cfg); } catch { limites = undefined; }
   if (limites === undefined) {
     work.innerHTML = '<div class="state"><h2 class="state__title">Não deu para carregar os dados</h2><p class="state__sub">Confira a conexão e recarregue a página.</p></div>';
     return;
@@ -213,7 +252,7 @@ export async function renderMarketing(work, { supabase, aba }) {
     let linhas = cache.get(mes);
     if (!linhas) {
       work.innerHTML = '<div class="skel" aria-hidden="true"><span class="skel__row"></span><span class="skel__row"></span></div>';
-      try { linhas = await buscarLinhas(supabase, cfg.fonte, `${ant}-01`, intervalo(mes).fim); } catch {
+      try { linhas = await buscarLinhas(supabase, cfg, `${ant}-01`, intervalo(mes).fim); } catch {
         work.innerHTML = '<div class="state"><h2 class="state__title">Não deu para carregar os dados</h2><p class="state__sub">Confira a conexão e recarregue a página.</p></div>';
         return;
       }
@@ -231,7 +270,7 @@ export async function renderMarketing(work, { supabase, aba }) {
       const delta = o.semVariacao || anterior.vazio ? null : variacao(v, fn(anterior));
       return `<div class="kpi${o.destaque ? ' kpi--destaque' : ''}"${o.dica ? ` title="${escapeHtml(o.dica)}"` : ''}>
         <span class="kpi__r">${rot}${o.dica ? ' <span class="kpi__i" aria-hidden="true">ⓘ</span>' : ''}</span>
-        <span class="kpi__v">${v === null ? '<span class="kpi__nada">sem dados</span>' : FMT[fmt](v)}</span>${selo(delta, o.menorMelhor)}</div>`;
+        <span class="kpi__v">${v === null ? '<span class="kpi__nada">sem dados</span>' : FMT[fmt](v)}</span>${selo(delta, o.menorMelhor, o.neutro)}</div>`;
     }).join('');
     const rotSerie = cfg.series.find(([m]) => m === serieAtiva)[1];
 

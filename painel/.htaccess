@@ -1,0 +1,11 @@
+# O painel é atualizado com frequência e os módulos JS não levam ?v=: o navegador
+# revalida a cada acesso (304 quando nada mudou) em vez de guardar por 1 ano.
+<IfModule mod_expires.c>
+  ExpiresActive Off
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css|html)$">
+    Header unset Expires
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

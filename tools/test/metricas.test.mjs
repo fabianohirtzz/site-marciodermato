@@ -137,6 +137,9 @@ test('google ads via GA4: totais, campanhas e só tráfego pago', async () => {
   assert.equal(v('ads_cliques'), 40);
   assert.equal(v('ads_camp_custo', 'Tricologia POA'), 100);
   assert.equal(v('ads_camp_conversoes', 'Tricologia POA'), 3);
+  assert.equal(v('ads_custo'), 123.45);
+  assert.equal(v('ads_sessoes'), 28);
+  assert.equal(v('ads_conversoes'), 3);
   assert.equal(v('ads_entrada', '/tratamentos/queda-de-cabelo/'), 25);
   assert.equal(v('ads_evento', 'clique_whatsapp'), 4);
   assert.equal(ls.some((l) => l.dimensao === '(not set)' || l.dimensao === 'page_view'), false);

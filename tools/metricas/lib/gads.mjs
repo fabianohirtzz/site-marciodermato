@@ -44,6 +44,11 @@ export function linhas({ campanhas, sessoes, entradas, eventos }, dia) {
   // O GA4 só entrega custo do Ads quebrado por campanha: o total do dia é a soma das linhas.
   const soma = TOTAIS.map((_, i) => (campanhas?.rows ?? []).reduce((t, r) => t + Number(r.metricValues?.[i]?.value ?? 0), 0));
   const out = campanhas?.rows?.length ? TOTAIS.map(([, nome], i) => ({ dia, fonte: 'ga4', metrica: nome, dimensao: '', valor: soma[i] })) : [];
+  // Sessões, engajadas e conversões do tráfego pago: total do dia (todas as linhas, até as sem campanha).
+  if (sessoes?.rows?.length) {
+    CAMPANHA_SESSOES.forEach(([, nome], i) => out.push({ dia, fonte: 'ga4', metrica: nome.replace('_camp_', '_'), dimensao: '',
+      valor: sessoes.rows.reduce((t, r) => t + Number(r.metricValues?.[i]?.value ?? 0), 0) }));
+  }
   out.push(...linhasDe(campanhas, dia, CAMPANHA, { dimensao: true }));
   out.push(...linhasDe(sessoes, dia, CAMPANHA_SESSOES, { dimensao: true }));
   out.push(...linhasDe(entradas, dia, [['sessions', 'ads_entrada']], { dimensao: true }));
