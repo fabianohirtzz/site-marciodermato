@@ -3,6 +3,7 @@
 // Regrava os últimos DIAS dias (padrão 3), porque GA4 e redes consolidam com atraso.
 // Uso local: DIAS=30 node tools/metricas/coletar.mjs  (com as mesmas variáveis de ambiente)
 import * as ga4 from './lib/ga4.mjs';
+import * as gads from './lib/gads.mjs';
 import * as youtube from './lib/youtube.mjs';
 import * as meta from './lib/meta.mjs';
 
@@ -21,6 +22,12 @@ const FONTES = [
     nome: 'ga4',
     pronta: () => env.GA4_PROPERTY_ID && env.GA4_SA_JSON,
     coletar: async (dia) => ga4.linhas(await ga4.buscar({ propertyId: env.GA4_PROPERTY_ID, sa: JSON.parse(env.GA4_SA_JSON) }, dia), dia),
+  },
+  {
+    // Google Ads pelo GA4 vinculado: mesma credencial, coletor separado para um erro aqui não travar o GA4.
+    nome: 'google-ads',
+    pronta: () => env.GA4_PROPERTY_ID && env.GA4_SA_JSON,
+    coletar: async (dia) => gads.linhas(await gads.buscar({ propertyId: env.GA4_PROPERTY_ID, sa: JSON.parse(env.GA4_SA_JSON) }, dia), dia),
   },
   {
     nome: 'meta',

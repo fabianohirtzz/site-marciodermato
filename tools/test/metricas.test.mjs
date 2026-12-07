@@ -121,3 +121,24 @@ test('Meta: seguidores novos só nos últimos 30 dias', () => {
   assert.equal(meta.foraDos30('2026-11-05', hoje), false);
   assert.equal(meta.foraDos30('2026-10-01', hoje), true);
 });
+
+test('google ads via GA4: totais, campanhas e só tráfego pago', async () => {
+  const gads = await import('../metricas/lib/gads.mjs');
+  const r = (dim, vals) => ({ dimensionValues: dim == null ? undefined : [{ value: dim }], metricValues: vals.map((value) => ({ value: String(value) })) });
+  const ls = gads.linhas({
+    totais: { rows: [r(null, [123.45, 40, 900])] },
+    campanhas: { rows: [r('Tricologia POA', [100, 30, 700]), r('(not set)', [5, 1, 10])] },
+    sessoes: { rows: [r('Tricologia POA', [28, 20, 3])] },
+    entradas: { rows: [r('/tratamentos/queda-de-cabelo/', [25])] },
+    eventos: { rows: [r('page_view', [60]), r('clique_whatsapp', [4])] },
+  }, '2026-12-05');
+  const v = (m, d = '') => ls.find((l) => l.metrica === m && l.dimensao === d)?.valor;
+  assert.ok(ls.every((l) => l.fonte === 'ga4' && l.dia === '2026-12-05'));
+  assert.equal(v('ads_custo'), 123.45);
+  assert.equal(v('ads_cliques'), 40);
+  assert.equal(v('ads_camp_custo', 'Tricologia POA'), 100);
+  assert.equal(v('ads_camp_conversoes', 'Tricologia POA'), 3);
+  assert.equal(v('ads_entrada', '/tratamentos/queda-de-cabelo/'), 25);
+  assert.equal(v('ads_evento', 'clique_whatsapp'), 4);
+  assert.equal(ls.some((l) => l.dimensao === '(not set)' || l.dimensao === 'page_view'), false);
+});
