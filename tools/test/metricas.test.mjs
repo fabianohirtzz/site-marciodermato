@@ -126,8 +126,7 @@ test('google ads via GA4: totais, campanhas e só tráfego pago', async () => {
   const gads = await import('../metricas/lib/gads.mjs');
   const r = (dim, vals) => ({ dimensionValues: dim == null ? undefined : [{ value: dim }], metricValues: vals.map((value) => ({ value: String(value) })) });
   const ls = gads.linhas({
-    totais: { rows: [r(null, [123.45, 40, 900])] },
-    campanhas: { rows: [r('Tricologia POA', [100, 30, 700]), r('(not set)', [5, 1, 10])] },
+    campanhas: { rows: [r('Tricologia POA', [100, 30, 700]), r('(not set)', [23.45, 10, 200])] },
     sessoes: { rows: [r('Tricologia POA', [28, 20, 3])] },
     entradas: { rows: [r('/tratamentos/queda-de-cabelo/', [25])] },
     eventos: { rows: [r('page_view', [60]), r('clique_whatsapp', [4])] },

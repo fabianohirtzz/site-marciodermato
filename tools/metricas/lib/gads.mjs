@@ -40,8 +40,10 @@ function linhasDe(resp, dia, pares, { dimensao = false } = {}) {
 }
 
 /** Respostas do dia → linhas de mt_metricas. */
-export function linhas({ totais, campanhas, sessoes, entradas, eventos }, dia) {
-  const out = linhasDe(totais, dia, TOTAIS);
+export function linhas({ campanhas, sessoes, entradas, eventos }, dia) {
+  // O GA4 só entrega custo do Ads quebrado por campanha: o total do dia é a soma das linhas.
+  const soma = TOTAIS.map((_, i) => (campanhas?.rows ?? []).reduce((t, r) => t + Number(r.metricValues?.[i]?.value ?? 0), 0));
+  const out = campanhas?.rows?.length ? TOTAIS.map(([, nome], i) => ({ dia, fonte: 'ga4', metrica: nome, dimensao: '', valor: soma[i] })) : [];
   out.push(...linhasDe(campanhas, dia, CAMPANHA, { dimensao: true }));
   out.push(...linhasDe(sessoes, dia, CAMPANHA_SESSOES, { dimensao: true }));
   out.push(...linhasDe(entradas, dia, [['sessions', 'ads_entrada']], { dimensao: true }));
@@ -71,14 +73,13 @@ export async function buscar({ propertyId, sa }, dia) {
     return j;
   };
   const m = (pares) => pares.map(([name]) => ({ name }));
-  const [totais, campanhas, sessoes, entradas, eventos] = await Promise.all([
-    rel({ metrics: m(TOTAIS) }),
-    rel({ dimensions: [{ name: 'sessionGoogleAdsCampaignName' }], metrics: m(CAMPANHA), limit: 50 }),
-    rel({ dimensions: [{ name: 'sessionGoogleAdsCampaignName' }], metrics: m(CAMPANHA_SESSOES), dimensionFilter: SO_ADS, limit: 50 }),
+  const [campanhas, sessoes, entradas, eventos] = await Promise.all([
+    rel({ dimensions: [{ name: 'sessionCampaignName' }], metrics: m(CAMPANHA), limit: 100 }),
+    rel({ dimensions: [{ name: 'sessionCampaignName' }], metrics: m(CAMPANHA_SESSOES), dimensionFilter: SO_ADS, limit: 50 }),
     rel({ dimensions: [{ name: 'landingPage' }], metrics: [{ name: 'sessions' }], dimensionFilter: SO_ADS,
       orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 15 }),
     rel({ dimensions: [{ name: 'eventName' }], metrics: [{ name: 'eventCount' }], dimensionFilter: SO_ADS,
       orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }], limit: 25 }),
   ]);
-  return { totais, campanhas, sessoes, entradas, eventos };
+  return { campanhas, sessoes, entradas, eventos };
 }
