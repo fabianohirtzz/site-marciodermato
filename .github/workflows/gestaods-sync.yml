@@ -1,0 +1,35 @@
+name: Gestão DS (sincronizar agenda)
+
+on:
+  schedule:
+    - cron: '*/15 10-23 * * 1-6' # a cada 15 min, das 7h às 21h em Porto Alegre, seg a sáb
+    - cron: '0 3 * * *'          # uma vez de madrugada, todos os dias
+  repository_dispatch:
+    types: [gestaods-sync]       # botão "Atualizar agora" do painel (Edge Function mt-agenda-atualizar)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gestaods-sync
+  cancel-in-progress: false
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/gestaods
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # O repositório é público: o script só registra contagens no log.
+      - name: Sincronizar agenda e funil
+        env:
+          GESTAODS_API_KEY: ${{ secrets.GESTAODS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node tools/gestaods/sincronizar.mjs
