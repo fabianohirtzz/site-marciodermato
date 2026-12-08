@@ -61,12 +61,19 @@ const PODE_AVANCAR = {
   compareceu: new Set(['novo', 'em_conversa', 'agendado', 'faltou']),
 };
 
+/** Só leads que entraram pelo funil (não os importados da planilha) e dentro da janela da agenda. */
+export function leadAutomatico(lead, iniIso) {
+  return lead.registro !== 'planilha' && String(lead.criado_em).slice(0, 10) >= iniIso;
+}
+
 /**
  * Para um lead e os agendamentos do mesmo telefone, devolve o patch do funil (ou null)
  * e o hash do agendamento que o explica. Conta só agendamentos a partir do dia do lead.
  */
 export function avancoDoLead(lead, agendamentos) {
   const desde = String(lead.criado_em).slice(0, 10);
+  // Já tinha horário antes de virar lead: é paciente antigo, o funil não mexe.
+  if (agendamentos.some((a) => a.tipo !== 'Bloqueio' && a.inicio && a.inicio.slice(0, 10) < desde)) return null;
   const validos = agendamentos
     .filter((a) => a.tipo !== 'Bloqueio' && a.inicio && a.inicio.slice(0, 10) >= desde && !a.cancelado)
     .sort((x, y) => (x.inicio < y.inicio ? -1 : 1));

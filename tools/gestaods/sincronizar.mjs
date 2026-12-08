@@ -1,7 +1,7 @@
 // Sincroniza a agenda do Gestão DS com mt_agenda e avança os leads do funil.
 // Roda no GitHub Actions (gestaods-sync.yml) a cada 15 min e pelo "Atualizar agora".
 // O REPOSITÓRIO É PÚBLICO: o log só pode ter contagens, nunca nome/telefone de paciente.
-import { linhaAgenda, chaveTelefone, avancoDoLead, janela } from './lib.mjs';
+import { linhaAgenda, chaveTelefone, avancoDoLead, leadAutomatico, janela } from './lib.mjs';
 
 const env = process.env;
 const API = 'https://devapi.gestaods.com.br/api/v2';
@@ -62,13 +62,14 @@ async function main() {
     const k = chaveTelefone(l.paciente_celular);
     if (k) porChave.set(k, [...(porChave.get(k) ?? []), l]);
   }
-  const leads = await sb('mt_leads?select=id,telefone,etapa,criado_em,data_consulta&telefone=not.is.null&order=criado_em.desc');
+  const leads = await sb('mt_leads?select=id,telefone,etapa,criado_em,data_consulta,registro&telefone=not.is.null&order=criado_em.desc');
   const usados = new Set();
   let avancados = 0, ligados = 0;
   for (const lead of leads) {
     const k = chaveTelefone(lead.telefone);
     if (!k || usados.has(k) || !porChave.has(k)) continue;
     usados.add(k);                       // telefone repetido: vale o lead mais recente
+    if (!leadAutomatico(lead, j.iniIso)) continue;
     const ags = porChave.get(k);
     const r = avancoDoLead(lead, ags);
     if (!r) continue;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dataBr, chaveTelefone, linhaAgenda, avancoDoLead, janela } from '../gestaods/lib.mjs';
+import { dataBr, chaveTelefone, linhaAgenda, avancoDoLead, leadAutomatico, janela } from '../gestaods/lib.mjs';
 
 test('data da API vira ISO no fuso da clínica', () => {
   assert.equal(dataBr('16/07/2026 15:45'), '2026-07-16T15:45:00-03:00');
@@ -66,4 +66,14 @@ test('janela em dd/mm/aaaa', () => {
   assert.equal(j.ini, '08/11/2026');
   assert.equal(j.fim, '06/02/2027');
   assert.equal(j.iniIso, '2026-11-08');
+});
+
+test('paciente antigo (horário antes do lead) não mexe no funil', () => {
+  assert.equal(avancoDoLead(lead('novo'), [ag('x', '2026-11-25', { finalizado: true }), ag('a', '2026-12-10')]), null);
+});
+
+test('planilha e lead fora da janela não avançam sozinhos', () => {
+  assert.equal(leadAutomatico({ registro: 'planilha', criado_em: '2026-12-01T10:00:00Z' }, '2026-11-08'), false);
+  assert.equal(leadAutomatico({ registro: 'meutrack', criado_em: '2026-10-01T10:00:00Z' }, '2026-11-08'), false);
+  assert.equal(leadAutomatico({ registro: 'meutrack', criado_em: '2026-12-01T10:00:00Z' }, '2026-11-08'), true);
 });
