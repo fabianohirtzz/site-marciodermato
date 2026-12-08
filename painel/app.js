@@ -58,8 +58,8 @@ function shell(innerTitle, ativa = 'posts') {
     <div class="app">
       <aside class="sidebar">
         <a class="sidebar__brand" href="#/funil">
-          <img class="sidebar__mark" src="../logo/logo-header-colorido.png" alt="Dr. Márcio Teixeira" />
-          <span class="sidebar__word">Painel</span>
+          <img class="sidebar__mark" src="../logo/logo-header-branco.png" alt="Dr. Márcio Teixeira" />
+          <img class="sidebar__icone" src="../logo/icone-branco.png" alt="" aria-hidden="true" />
         </a>
         <nav class="sidebar__nav">
           ${NAV.map((s) => `<div class="navsec"><span class="navsec__t">${s.secao}</span>${s.itens.map((n) => itemNav(n, ativa)).join('')}</div>`).join('')}
@@ -133,7 +133,7 @@ async function route() {
   if (hash.startsWith('#/agenda')) {
     if (!podeEditar(papel)) { location.hash = '#/funil'; return; }
     const work = shell('Agenda do consultório', 'agenda');
-    await renderAgenda(work, { supabase });
+    await renderAgenda(work, { supabase, papel });
     return;
   }
   if (hash.startsWith('#/relatorio')) {

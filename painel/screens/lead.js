@@ -9,13 +9,13 @@ const opcoes = (lista, atual) => lista.map((o) =>
 
 const ROTULO_ETAPA = Object.fromEntries([...ETAPAS.map((e) => [e.id, e.rotulo]), ['faltou', 'Faltou']]);
 
-const BOTAO_X = '<button type="button" class="dlg__x" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+export const BOTAO_X = '<button type="button" class="dlg__x" data-fechar aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
 
 /**
  * Abre um <dialog> modal. Fecha pelo X, por botões [data-fechar], pelo Esc e por
  * clique fora da caixa. `antesDeFechar` (opcional, async) pode barrar o fechamento.
  */
-function montarDialogo(html, { antesDeFechar } = {}) {
+export function montarDialogo(html, { antesDeFechar } = {}) {
   const dlg = document.createElement('dialog');
   dlg.className = 'dlg';
   dlg.innerHTML = html;

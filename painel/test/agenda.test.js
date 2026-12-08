@@ -50,3 +50,27 @@ test('há quanto tempo e WhatsApp', () => {
   assert.equal(linkWhats('5551999998888'), 'https://wa.me/5551999998888');
   assert.equal(linkWhats('123'), null);
 });
+
+import { gradeMes, diasDaSemana, sigla, linkConfirmacao, primeiroNome } from '../lib/agenda.js';
+
+test('mês: semanas inteiras de segunda a domingo e navegação', () => {
+  const p = periodo('mes', '2026-12-15');
+  assert.equal(p.ini, '2026-11-30');
+  assert.equal(p.fim, '2027-01-04');
+  assert.equal(p.rotulo, 'dezembro de 2026');
+  const g = gradeMes('2026-12-15');
+  assert.equal(g.length, 5);
+  assert.deepEqual(g[0][0], { dia: '2026-11-30', doMes: false });
+  assert.equal(deslocar('mes', '2026-12-15', 1), '2027-01-01');
+  assert.equal(deslocar('mes', '2026-01-31', -1), '2025-12-01');
+  assert.deepEqual(diasDaSemana('2026-12-10').slice(0, 2), ['2026-12-07', '2026-12-08']);
+});
+
+test('sigla, nome e mensagem de confirmação', () => {
+  assert.equal(sigla('Procedimento'), 'PR');
+  assert.equal(primeiroNome({ paciente_nome: 'ANA PAULA SILVA' }), 'Ana');
+  assert.equal(primeiroNome({ paciente_nome: 'Ana', paciente_apelido: 'Aninha' }), 'Aninha');
+  const l = linkConfirmacao({ paciente_nome: 'Ana Silva', paciente_celular: '5551999998888', inicio: '2026-12-09T17:00:00Z' });
+  assert.match(decodeURIComponent(l), /^https:\/\/wa\.me\/5551999998888\?text=Olá, Ana! .*quarta-feira, 09\/12 às 14:00/);
+  assert.equal(linkConfirmacao({ paciente_celular: null, inicio: '2026-12-09T17:00:00Z' }), null);
+});

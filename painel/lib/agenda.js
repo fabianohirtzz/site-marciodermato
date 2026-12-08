@@ -11,8 +11,21 @@ export const horaLocal = (iso) => fmtHora.format(new Date(iso));
 
 const somaDias = (dia, n) => new Date(Date.parse(dia + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
-/** Período visível: 'dia' ou 'semana' (segunda a domingo). fim é exclusivo. */
+const fmtMes = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+const fmtDDMM = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'long', day: '2-digit', month: '2-digit' });
+
+/** Segunda-feira da semana do dia. */
+const segunda = (dia) => somaDias(dia, -((new Date(dia + 'T12:00:00Z').getUTCDay() + 6) % 7));
+
+/** Período visível: 'dia', 'semana' (segunda a domingo) ou 'mes' (semanas inteiras que cobrem o mês). fim é exclusivo. */
 export function periodo(modo, ref) {
+  if (modo === 'mes') {
+    const primeiro = ref.slice(0, 8) + '01';
+    const [y, m] = primeiro.split('-').map(Number);
+    const ultimo = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const ini = segunda(primeiro);
+    return { ini, fim: somaDias(segunda(ultimo), 7), mes: primeiro.slice(0, 7), rotulo: fmtMes.format(new Date(primeiro + 'T12:00:00Z')) };
+  }
   if (modo === 'dia') {
     return { ini: ref, fim: somaDias(ref, 1), rotulo: fmtTitulo.format(new Date(ref + 'T12:00:00Z')) };
   }
@@ -22,8 +35,46 @@ export function periodo(modo, ref) {
   return { ini, fim: somaDias(ini, 7), rotulo: `${fmtCurto.format(new Date(ini + 'T12:00:00Z'))} a ${fmtCurto.format(new Date(ult + 'T12:00:00Z'))}`.replace(/\./g, '') };
 }
 
-/** Anda n dias (modo dia) ou n semanas. */
-export const deslocar = (modo, ref, n) => somaDias(ref, n * (modo === 'dia' ? 1 : 7));
+/** Anda n dias, semanas ou meses (no modo mês, cai no dia 1). */
+export function deslocar(modo, ref, n) {
+  if (modo === 'mes') {
+    const [y, m] = ref.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);
+  }
+  return somaDias(ref, n * (modo === 'dia' ? 1 : 7));
+}
+
+/** Semanas do calendário do mês: [[{ dia, doMes }, ...7], ...]. */
+export function gradeMes(ref) {
+  const p = periodo('mes', ref);
+  const semanas = [];
+  for (let d = p.ini; d < p.fim; d = somaDias(d, 7)) {
+    semanas.push(Array.from({ length: 7 }, (_, i) => { const dia = somaDias(d, i); return { dia, doMes: dia.slice(0, 7) === p.mes }; }));
+  }
+  return semanas;
+}
+
+/** Os 7 dias da semana do período. */
+export const diasDaSemana = (ref) => Array.from({ length: 7 }, (_, i) => somaDias(segunda(ref), i));
+
+const SIGLAS = { Consulta: 'CO', Procedimento: 'PR', Exame: 'EX', Retorno: 'RE', Cirurgia: 'CI', Bloqueio: 'BL' };
+export const sigla = (tipo) => SIGLAS[tipo] ?? (tipo ? tipo.slice(0, 2).toUpperCase() : '—');
+
+/** Primeiro nome (ou apelido) para mensagens. */
+export function primeiroNome(a) {
+  const n = (a.paciente_apelido || a.paciente_nome || '').trim().split(/\s+/)[0] || '';
+  return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : '';
+}
+
+/** Link de WhatsApp com a mensagem de confirmação do horário já escrita. */
+export function linkConfirmacao(a) {
+  const base = linkWhats(a.paciente_celular);
+  if (!base) return null;
+  const dia = fmtDDMM.format(new Date(diaLocal(a.inicio) + 'T12:00:00Z'));
+  const nome = primeiroNome(a);
+  const msg = `Olá${nome ? `, ${nome}` : ''}! Aqui é da clínica do Dr. Márcio Teixeira. Passando para confirmar seu horário de ${dia} às ${horaLocal(a.inicio)}. Podemos confirmar?`;
+  return `${base}?text=${encodeURIComponent(msg)}`;
+}
 
 export const tituloDia = (dia) => {
   const t = fmtTitulo.format(new Date(dia + 'T12:00:00Z'));

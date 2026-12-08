@@ -69,14 +69,15 @@ async function main() {
     const k = chaveTelefone(lead.telefone);
     if (!k || usados.has(k) || !porChave.has(k)) continue;
     usados.add(k);                       // telefone repetido: vale o lead mais recente
-    if (!leadAutomatico(lead, j.iniIso)) continue;
     const ags = porChave.get(k);
-    const r = avancoDoLead(lead, ags);
-    if (!r) continue;
-    if (r.patch) { await sb(`mt_leads?id=eq.${lead.id}`, { method: 'PATCH', body: r.patch, prefer: 'return=minimal' }); avancados++; }
+    // Etiqueta "Lead" na agenda: todo lead (planilha inclusive), nos horários a partir do dia em que chegou.
     const desde = String(lead.criado_em).slice(0, 10);
-    const doLead = ags.filter((a) => a.inicio.slice(0, 10) >= desde).map((a) => a.hash);
+    const doLead = ags.filter((a) => a.tipo !== 'Bloqueio' && a.inicio.slice(0, 10) >= desde).map((a) => a.hash);
     if (doLead.length) { await sb(`mt_agenda?hash=in.${lista(doLead)}`, { method: 'PATCH', body: { lead_id: lead.id }, prefer: 'return=minimal' }); ligados += doLead.length; }
+    // Mudar a etapa sozinho: só lead novo do próprio funil (ver leadAutomatico e avancoDoLead).
+    if (!leadAutomatico(lead, j.iniIso)) continue;
+    const r = avancoDoLead(lead, ags);
+    if (r?.patch) { await sb(`mt_leads?id=eq.${lead.id}`, { method: 'PATCH', body: r.patch, prefer: 'return=minimal' }); avancados++; }
   }
 
   await estado({ rodando: false, ultimo_ok: new Date().toISOString(), ultimo_erro: null, qtd: linhas.length, leads_avancados: avancados });
