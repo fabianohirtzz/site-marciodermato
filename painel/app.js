@@ -6,10 +6,11 @@ import { renderEditor } from './screens/editor.js';
 import { publishUiState, fetchSiteMeta, requestPublish } from './lib/publish.js';
 import { nextView } from './lib/auth-view.js';
 import { toast } from './lib/ui.js';
-import { papelDoUsuario, telaInicial } from './lib/acesso.js';
+import { papelDoUsuario, telaInicial, podeEditar } from './lib/acesso.js';
 import { renderFunil } from './screens/funil.js';
 import { renderRelatorio } from './screens/relatorio.js';
 import { renderMarketing, ABAS_MARKETING } from './screens/marketing.js';
+import { renderAgenda } from './screens/agenda.js';
 import { criarArmazenamento } from './lib/sessao.js';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -26,6 +27,7 @@ let papel = null;
 const NAV = [
   { secao: 'Gestão', itens: [
     { rota: 'funil', rotulo: 'Funil', titulo: 'Funil de leads', ico: '<path d="M3 4h18l-7 9v6l-4 2v-8z"/>' },
+    { rota: 'agenda', rotulo: 'Agenda', titulo: 'Agenda do consultório', papeis: ['admin', 'secretaria'], ico: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 14h2M14 14h2M8 17h2"/>' },
     { rota: 'relatorio', rotulo: 'Relatório', titulo: 'Relatório', ico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
   ] },
   { secao: 'Marketing', itens: [
@@ -45,6 +47,7 @@ const NAV = [
 const ITENS = NAV.flatMap((s) => s.itens);
 
 function itemNav(n, ativa) {
+  if (n.papeis && !n.papeis.includes(papel)) return '';   // ex.: Agenda só para admin e secretaria
   const corpo = `<span class="navitem__ico"><svg viewBox="0 0 24 24" aria-hidden="true">${n.ico}</svg></span><span>${n.rotulo}</span>`;
   if (n.embreve) return `<span class="navitem navitem--embreve" aria-disabled="true" title="Em breve">${corpo}<span class="navitem__tag">em breve</span></span>`;
   return `<a class="navitem${n.rota === ativa ? ' navitem--active' : ''}" href="#/${n.rota}" aria-label="${n.rotulo}"${n.rota === ativa ? ' aria-current="page"' : ''}>${corpo}</a>`;
@@ -125,6 +128,12 @@ async function route() {
   if (hash.startsWith('#/funil')) {
     const work = shell('Funil de leads', 'funil');
     await renderFunil(work, { supabase, papel });
+    return;
+  }
+  if (hash.startsWith('#/agenda')) {
+    if (!podeEditar(papel)) { location.hash = '#/funil'; return; }
+    const work = shell('Agenda do consultório', 'agenda');
+    await renderAgenda(work, { supabase });
     return;
   }
   if (hash.startsWith('#/relatorio')) {
