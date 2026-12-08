@@ -1,12 +1,16 @@
 name: Gestão DS (sincronizar agenda)
 
 on:
-  schedule:
-    - cron: '*/15 10-23 * * 1-6' # a cada 15 min, das 7h às 21h em Porto Alegre, seg a sáb
-    - cron: '0 3 * * *'          # uma vez de madrugada, todos os dias
+  # O relógio é o pg_cron do Supabase (supabase/agenda-cron-marcio.sql): o cron do GitHub
+  # pulava execuções. Ele e o botão "Atualizar agora" chegam aqui pela Edge Function
+  # mt-agenda-atualizar → repository_dispatch.
   repository_dispatch:
-    types: [gestaods-sync]       # botão "Atualizar agora" do painel (Edge Function mt-agenda-atualizar)
-  workflow_dispatch: {}
+    types: [gestaods-sync]
+  workflow_dispatch:
+    inputs:
+      dias_antes:
+        description: Quantos dias para trás buscar
+        default: '30'
 
 permissions:
   contents: read
@@ -32,4 +36,5 @@ jobs:
           GESTAODS_API_KEY: ${{ secrets.GESTAODS_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DIAS_ANTES: ${{ github.event.client_payload.dias_antes || inputs.dias_antes || '30' }}
         run: node tools/gestaods/sincronizar.mjs
