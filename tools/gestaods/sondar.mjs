@@ -80,6 +80,7 @@ async function main() {
 
   // Agenda: campos completos e "primeira vez" de novembro em pacientes únicos.
   let celularAmostra = null;
+  let amostras = [];
   await etapa('agenda', async () => {
     const regs = [];
     for (let page = 1, total = 1; page <= total; page++) {
@@ -92,6 +93,7 @@ async function main() {
     const primeira = pac.filter((a) => a.primeiro_atendimento);
     const primeiraUnicos = new Set(primeira.map((a) => chaveTelefone(a.paciente.celular || a.paciente.telefone)));
     celularAmostra = (primeira[0] ?? pac[0])?.paciente?.celular ?? null;
+    amostras = primeira.map((a) => String(a.paciente.celular || '').replace(/\D/g, '')).filter(Boolean);
     return { total_novembro: regs.length, com_paciente: pac.length, pacientes_unicos: unicos.size, primeira_vez_agendamentos: primeira.length, primeira_vez_pacientes_unicos: primeiraUnicos.size, campos: campos(regs), distrib: distrib(regs) };
   });
 
@@ -139,16 +141,55 @@ async function main() {
     return { topo, total: regs.length, campos: campos(regs), distrib: distrib(regs) };
   });
 
-  // O filtro "origem" de atendimentos recebe IDs. Testa 1..40 só para contar.
-  await etapa('atendimentos_por_origem', async () => {
-    const cont = {};
-    for (let id = 1; id <= 40; id++) {
-      const r = await api('/relatorios/atendimentos/', { body: { data_inicial: ini, data_final: fim, page: 1, filtros: { origem: [id] } } });
-      if (r.__erro) { cont[id] = `erro ${r.__erro}`; if (id === 1) break; continue; }
-      if (r.count) cont[id] = r.count;
-      await new Promise((ok) => setTimeout(ok, 700));
+  // Origem do paciente (campo paciente.origem do relatório de atendimentos): contagens e somas por origem.
+  await etapa('origem', async () => {
+    const meses = [['01/06/2026', '30/06/2026'], ['01/07/2026', '31/07/2026'], ['01/08/2026', '31/08/2026'], ['01/09/2026', '30/09/2026'], ['01/10/2026', '31/10/2026'], ['01/11/2026', '30/11/2026']];
+    const out = {};
+    for (const [di, df] of meses) {
+      const { regs, erro } = await todas('/relatorios/atendimentos/', { data_inicial: di, data_final: df });
+      if (erro) { out[di] = { erro }; continue; }
+      const m = {};
+      const pac = {};
+      for (const r of regs) {
+        const o = (r.paciente?.origem ?? '(sem)').trim() || '(vazio)';
+        const x = (m[o] ??= { atendimentos: 0, primeira_consulta: 0, procedimentos: 0, valor_liquido: 0, pacientes: 0 });
+        x.atendimentos++;
+        if (/primeira/i.test(r.tipo ?? '')) x.primeira_consulta++;
+        if (r.servico === 'Procedimento' || r.servico === 'Cirurgia') x.procedimentos++;
+        x.valor_liquido += Number(r.valor_liquido) || 0;
+        const pid = r.paciente?.id; if (pid && !(pac[o] ??= new Set()).has(pid)) { pac[o].add(pid); x.pacientes++; }
+      }
+      out[di.slice(3)] = { total: regs.length, por_origem: m };
     }
-    return cont;
+    return out;
+  });
+
+  await etapa('indicacao_faturamento', async () => {
+    const { regs, erro } = await todas('/relatorios/faturamentos/', { data_inicial: '01/06/2026', data_final: '30/11/2026' });
+    if (erro) return { erro };
+    return { total: regs.length, com_indicacao: regs.filter((r) => r.paciente_indicacao).length };
+  });
+
+  await etapa('interesses_sem_data', async () => {
+    const r = await api('/relatorios/interesses/', { body: { page: 1 } });
+    const r2 = await api('/relatorios/interesses/', { body: { page: 1, data_inicial: '01/01/2020', data_final: '31/12/2027', tipo_data: 'prevista' } });
+    return { sem_data: r.__erro ? r : { count: r.count, campos: campos(r.data ?? []) }, prevista_2020_2027: r2.__erro ? r2 : { count: r2.count } };
+  });
+  await etapa('orcamentos_sem_data', async () => {
+    const r = await api('/relatorios/orcamentos/', { body: { page: 1 } });
+    const r2 = await api('/relatorios/orcamentos/', { body: { page: 1, data_inicial: '01/01/2020', data_final: '31/12/2027' } });
+    return { sem_data: r.__erro ? r : { count: r.count, campos: campos(r.data ?? []) }, de_2020_2027: r2.__erro ? r2 : { count: r2.count } };
+  });
+
+  // Etiquetas na ficha do paciente (5 primeiros pacientes de primeira vez): só quantas e os nomes das etiquetas.
+  await etapa('etiquetas', async () => {
+    const out = [];
+    for (const cel of amostras.slice(0, 5)) {
+      const r = await api('/paciente/', { body: { celular: cel } });
+      const et = r?.dados?.etiquetas ?? [];
+      out.push({ qtd: et.length, campos: campos(et), nomes: et.map((e) => (typeof e === 'string' ? e : e?.nome ?? e?.descricao ?? e?.label ?? null)) });
+    }
+    return out;
   });
 
   await etapa('faturamentos_nov', async () => {
