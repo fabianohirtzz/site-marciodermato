@@ -298,6 +298,8 @@ select.input{ appearance:none; background-image:url("data:image/svg+xml,%3Csvg x
 textarea.input{ resize:vertical; font-family:var(--font-body); }
 .historico{ display:flex; flex-direction:column; gap:6px; padding:12px 14px; background:var(--creme); border-radius:var(--r-sm); }
 .historico__lista{ margin:0; padding-left:18px; font-size:13px; color:var(--tinta-muted); display:flex; flex-direction:column; gap:3px; }
+.historico__entrada{ margin:0 0 6px; font-size:13px; color:var(--tinta-muted); }
+.historico__entrada b{ color:var(--tinta); font-weight:600; }
 .historico__vazio{ margin:0; font-size:13px; color:var(--tinta-soft); }
 @media (max-width:560px){ .ficha{ grid-template-columns:1fr; } .dlg__form{ padding:20px; } .dlg__topo{ top:-20px; margin:-20px -20px 0; padding:16px 14px 8px 20px; } }
 

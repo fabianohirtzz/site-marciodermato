@@ -112,6 +112,7 @@ export async function moverLead(supabase, lead, para) {
 }
 
 const dataBR = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '');
+const dataHoraBR = (iso) => (iso ? `${dataBR(iso)} às ${new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}` : '');
 const val = (v) => (v === null || v === undefined ? '' : escapeHtml(v));
 
 /** Ficha do lead (novo quando lead é null). onSalvo recebe o lead gravado. */
@@ -163,8 +164,11 @@ export async function abrirLead(lead, { supabase, editavel, onSalvo }) {
     supabase.from(EVENTOS_TABLE).select('de,para,em').eq('lead_id', l.id).order('em').then(({ data }) => {
       const h = dlg.querySelector('#historico');
       if (!h) return;
-      h.innerHTML = '<span class="field__label">Histórico</span>' + (data?.length
-        ? `<ol class="historico__lista">${data.map((e) => `<li><b>${escapeHtml(ROTULO_ETAPA[e.para] || e.para)}</b> · ${dataBR(e.em)}</li>`).join('')}</ol>`
+      // Lead da planilha não tem hora real de entrada; os demais (site, MeuTrack, manual) têm.
+      const quando = l.registro === 'planilha' ? dataBR : dataHoraBR;
+      const entrou = l.criado_em ? `<p class="historico__entrada">Entrou em <b>${quando(l.criado_em)}</b></p>` : '';
+      h.innerHTML = '<span class="field__label">Histórico</span>' + entrou + (data?.length
+        ? `<ol class="historico__lista">${data.map((e) => `<li><b>${escapeHtml(ROTULO_ETAPA[e.para] || e.para)}</b> · ${quando(e.em)}</li>`).join('')}</ol>`
         : '<p class="historico__vazio">Sem mudanças registradas.</p>');
     });
   }
