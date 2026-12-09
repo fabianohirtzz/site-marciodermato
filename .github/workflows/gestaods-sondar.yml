@@ -1,0 +1,27 @@
+name: Gestão DS (sondar API)
+
+# Só leitura. Usado para descobrir campos/relatórios da API antes de integrar.
+# Repositório público: o log só tem ok/erro; o resultado vai para mt_sondagem (Supabase).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sondar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/gestaods
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sondar
+        env:
+          GESTAODS_API_KEY: ${{ secrets.GESTAODS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node tools/gestaods/sondar.mjs
